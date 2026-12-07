@@ -202,28 +202,12 @@ h1 {
 .middle:is(.won-x, .won-o, .drawn) .small { opacity: 0.35; }
 .middle:is(.won-x, .won-o) { background: color-mix(in srgb, var(--rule) 50%, var(--bg)); }
 
-/* ---------- Game over ---------- */
+/* ---------- Game won: winner stamped across the whole board ---------- */
 
-.game-over {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  z-index: 10;
-}
-
-.game-over-box {
-  background: var(--bg);
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  padding: 22px 28px;
-  text-align: center;
-  font-size: 30px;
-  font-weight: 800;
-}
-
-.game-over-box .button { display: block; margin: 12px auto 0; }
+.overview { position: relative; }
+.overview > .stamp { z-index: 7; }
+.overview > .stamp use { stroke-width: 0.6; }
+.overview:is(.won-x, .won-o, .drawn) > .middle { opacity: 0.6; }
 
 /* ---------- Panel ---------- */
 
@@ -395,7 +379,4 @@ h2 {
   .preview { display: none; }
 
   .focus-panel { display: block; }
-
-  .game-over-box { padding: 12px 14px; font-size: 18px; }
-  .game-over-box .button { min-height: 40px; padding: 0 10px; }
 }

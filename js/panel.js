@@ -20,7 +20,11 @@ export function formatTarget({ middle, small }) {
 /** Why the player to move is restricted the way they are. */
 export function explainAllowed(game, allowed) {
   if (allowed.reason === Reason.FIRST_MOVE) return 'Opening move: play anywhere.';
-  if (allowed.reason === Reason.GAME_OVER) return '';
+  if (allowed.reason === Reason.GAME_OVER) {
+    return game.result === Status.DRAW
+      ? 'Every middle board is closed and nobody has three in a row.'
+      : `${NAME[game.result]} has three middle boards in a row. Last move ${formatMove(game.lastMove)}.`;
+  }
 
   const { small: middle, cell: small } = splitMove(game.lastMove);
   const pointer = `Last move ${formatMove(game.lastMove)} points to board (${middle + 1},${small + 1}).`;
@@ -57,8 +61,6 @@ export class Panel {
     this.log = byId('move-log');
     this.exampleNote = byId('example-note');
     this.undoButton = byId('undo');
-    this.overlay = byId('game-over');
-    this.overlayText = byId('game-over-text');
     this.focusTitle = byId('focus-title');
     this.focusHint = byId('focus-hint');
     this.counts = Object.fromEntries([...document.querySelectorAll('[data-count]')].map((el) => [el.dataset.count, el]));
@@ -76,18 +78,21 @@ export class Panel {
     this.renderFocusHeader(game, allowed, focusMiddle);
     this.exampleNote.hidden = !isExample;
     this.undoButton.disabled = game.moves.length === 0;
-    this.overlay.hidden = !game.isOver;
-    this.overlayText.textContent = game.result === Status.DRAW ? 'Draw' : `${NAME[game.result]} wins`;
     this.showPreview('');
   }
 
   renderTurn(game, allowed, computerThinking) {
-    const mark = game.turn === Player.X ? 'x' : 'o';
-    this.turnMark.querySelector('use').setAttribute('href', `#mark-${mark}`);
-    this.turnMark.style.color = `var(--${mark})`;
+    // The card shows the player to move, or the winner once the game is over.
+    const shown = game.isOver ? game.result : game.turn;
+    this.turnMark.hidden = shown === Status.DRAW;
+    if (!this.turnMark.hidden) {
+      const mark = shown === Player.X ? 'x' : 'o';
+      this.turnMark.querySelector('use').setAttribute('href', `#mark-${mark}`);
+      this.turnMark.style.color = `var(--${mark})`;
+    }
     if (game.isOver) {
-      this.turnName.textContent = 'Game over';
-      this.turnWhere.textContent = '';
+      this.turnName.textContent = game.result === Status.DRAW ? 'Draw' : `${NAME[game.result]} wins`;
+      this.turnWhere.textContent = 'Press New game to play again';
     } else {
       this.turnName.textContent = computerThinking ? 'O (computer) thinking' : `${NAME[game.turn]} to play`;
       const { target } = allowed;

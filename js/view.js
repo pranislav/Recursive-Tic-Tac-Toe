@@ -61,7 +61,7 @@ function createSmallBoard() {
   return { board, cells };
 }
 
-/** The whole 27x27 board. */
+/** The whole 27x27 board; once the game is won, its winner is stamped across it. */
 export class OverviewView {
   constructor(root) {
     this.root = root;
@@ -80,6 +80,7 @@ export class OverviewView {
       this.middles.push(middle);
       root.append(middle);
     }
+    root.append(createElement('div', 'stamp'));
   }
 
   render(game, allowed) {
@@ -90,6 +91,7 @@ export class OverviewView {
       board.classList.toggle('is-active', active.has(i));
     });
     this.middles.forEach((middle, i) => renderBoardStatus(middle, game.middle[i]));
+    renderBoardStatus(this.root, game.result);
     this.root.classList.toggle('turn-o', game.turn === Player.O);
     this.clearTargets();
   }
@@ -134,10 +136,14 @@ export class FocusView {
     root.append(createElement('div', 'stamp'));
   }
 
-  /** Switches to the middle board where play is, unless the current one is still playable. */
-  follow(allowedBoards) {
+  /**
+   * Switches to the middle board where play is, unless the current one is
+   * still playable. Once the game is over, shows where the last move was.
+   */
+  follow(allowedBoards, lastMove) {
     const middles = [...new Set(allowedBoards.map(middleBoardOf))];
     if (middles.length === 1 || (middles.length && !middles.includes(this.middle))) this.middle = middles[0];
+    else if (!middles.length && lastMove !== null) this.middle = middleBoardOf(smallBoardOf(lastMove));
   }
 
   render(game, allowed) {

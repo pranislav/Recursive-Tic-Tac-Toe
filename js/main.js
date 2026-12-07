@@ -33,7 +33,7 @@ const isComputerTurn = () => mode === Mode.COMPUTER && game.turn === COMPUTER_PL
 
 function render({ followPlay = true } = {}) {
   const allowed = game.allowedBoards();
-  if (followPlay) focus.follow(allowed.boards);
+  if (followPlay) focus.follow(allowed.boards, game.lastMove);
   overview.render(game, allowed);
   overview.setSelectedMiddle(phoneLayout.matches ? focus.middle : null);
   focus.render(game, allowed);
@@ -135,7 +135,6 @@ document.getElementById('focus').addEventListener('click', (event) => {
 });
 
 document.getElementById('new-game').addEventListener('click', () => startGame(new Game()));
-document.getElementById('game-over-new').addEventListener('click', () => startGame(new Game()));
 document.getElementById('undo').addEventListener('click', undo);
 for (const [value, button] of Object.entries(modeButtons)) button.addEventListener('click', () => setMode(value));
 phoneLayout.addEventListener('change', () => render({ followPlay: false }));
