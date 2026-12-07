@@ -150,10 +150,12 @@ h1 {
 
 /* Where a hovered move would send the opponent. */
 .small.is-target {
-  outline: 2px dashed var(--target);
-  outline-offset: -2px;
+  outline: 2px solid var(--target);
+  outline-offset: -1px;
   z-index: 3;
 }
+
+.small.is-target .cell { background: color-mix(in srgb, var(--target) 24%, var(--bg)); }
 
 /* ---------- Marks ---------- */
 

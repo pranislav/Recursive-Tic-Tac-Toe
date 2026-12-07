@@ -92,8 +92,7 @@ function showMiddle(index) {
 function previewMove(move) {
   if (game.isOver) return;
   if (!game.isLegal(move)) {
-    overview.clearTargets();
-    panel.showPreview('');
+    clearPreview();
     return;
   }
   const next = game.clone().play(move);
@@ -118,10 +117,17 @@ overviewRoot.addEventListener('pointerover', (event) => {
   const move = moveOf(event);
   if (move !== null && !phoneLayout.matches) previewMove(move);
 });
-overviewRoot.addEventListener('pointerleave', () => {
+function clearPreview() {
   overview.clearTargets();
   panel.showPreview('');
+}
+overviewRoot.addEventListener('pointerleave', clearPreview);
+// Keyboard users get the same preview for the focused cell.
+overviewRoot.addEventListener('focusin', (event) => {
+  const move = moveOf(event);
+  if (move !== null && !phoneLayout.matches) previewMove(move);
 });
+overviewRoot.addEventListener('focusout', clearPreview);
 overviewRoot.addEventListener('keydown', (event) => {
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
   const move = moveOf(event);
