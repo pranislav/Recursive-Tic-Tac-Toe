@@ -142,8 +142,8 @@ h1 small{font-size:14px;margin-top:4px}
 <button class="b" id="undob">Undo</button>
 </div>
 <div class="seg" role="group" aria-label="Opponent">
-<button class="b" id="m2" aria-pressed="true">Two players</button>
-<button class="b" id="mc" aria-pressed="false">Computer plays O</button>
+<button class="b" id="mode2p" aria-pressed="true">Two players</button>
+<button class="b" id="modeai" aria-pressed="false">Computer plays O</button>
 </div>
 <div class="card"><div class="tally" id="tally"></div></div>
 <div class="card rules">
@@ -321,7 +321,7 @@ function queueAI(){
   if(mode==='ai'&&S.turn===2&&!S.b1)aiTimer=setTimeout(()=>{const m=aiMove(S);if(m!==null){play(S,m);render()}},420);
 }
 function load(moves){S=fresh();for(const m of moves||[])if(Number.isInteger(m)&&m>=0&&m<729&&isLegal(S,m))play(S,m)}
-function setMode(md){mode=md;$('m2').setAttribute('aria-pressed',md==='2p');$('mc').setAttribute('aria-pressed',md==='ai');render();queueAI()}
+function setMode(md){mode=md;$('mode2p').setAttribute('aria-pressed',md==='2p');$('modeai').setAttribute('aria-pressed',md==='ai');render();queueAI()}
 
 board.addEventListener('click',e=>{
   const c=e.target.closest('.c');if(!c)return;
@@ -363,8 +363,8 @@ $('undob').onclick=()=>{
   if(mode==='ai'&&mv.length&&mv.length%2===1)mv.pop();
   load(mv);sample=false;render();
 };
-$('m2').onclick=()=>setMode('2p');
-$('mc').onclick=()=>setMode('ai');
+$('mode2p').onclick=()=>setMode('2p');
+$('modeai').onclick=()=>setMode('ai');
 
 const ix=(a,b,c)=>(a-1)*81+(b-1)*9+(c-1);
 const OPENING=[[5,5,5],[5,5,1],[5,1,5],[1,5,9],[5,9,5],[9,5,5],[5,5,9],[5,9,1]].map(t=>ix(...t));
