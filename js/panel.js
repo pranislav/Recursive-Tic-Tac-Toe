@@ -1,5 +1,6 @@
 /** Text in the side panel: whose turn, why there, tally, move log. */
 import { Game, Player, Reason, Status, formatMove, middleBoardOf, splitMove } from './rules.js';
+import { createMark } from './view.js';
 
 export const NAME = { [Player.X]: 'X', [Player.O]: 'O' };
 
@@ -117,11 +118,9 @@ export class Panel {
   renderTurn(game, allowed, computerThinking) {
     // The card shows the player to move, or the winner once the game is over.
     const shown = game.isOver ? game.result : game.turn;
-    this.turnMark.hidden = shown === Status.DRAW;
-    if (!this.turnMark.hidden) {
-      const mark = shown === Player.X ? 'x' : 'o';
-      this.turnMark.querySelector('use').setAttribute('href', `#mark-${mark}`);
-      this.turnMark.style.color = `var(--${mark})`;
+    if (this.turnMark.dataset.player !== String(shown)) {
+      this.turnMark.dataset.player = shown;
+      this.turnMark.replaceChildren(...(shown === Status.DRAW ? [] : [createMark(shown)]));
     }
     if (game.isOver) {
       this.turnName.textContent = game.result === Status.DRAW ? 'Draw' : `${NAME[game.result]} wins`;

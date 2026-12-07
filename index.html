@@ -11,12 +11,6 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <!-- Shapes for X and O, drawn with <use href="#mark-x"> / "#mark-o". -->
-  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-    <symbol id="mark-x" viewBox="0 0 10 10"><path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8"/></symbol>
-    <symbol id="mark-o" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.1"/></symbol>
-  </svg>
-
   <main class="page">
     <header class="page-header">
       <h1>Recursive tic-tac-toe</h1>
@@ -29,7 +23,7 @@
 
     <section class="card turn-card" aria-live="polite">
       <div class="turn">
-        <svg class="mark" id="turn-mark" viewBox="0 0 10 10" aria-hidden="true"><use href="#mark-x"/></svg>
+        <span class="turn-mark" id="turn-mark"></span>
         <div>
           <span class="turn-name" id="turn-name">X to play</span>
           <span class="turn-where" id="turn-where"></span>

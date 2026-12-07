@@ -14,14 +14,29 @@ function createElement(tag, className, attributes = {}) {
   return element;
 }
 
-/** An X or O drawn from the symbols defined in index.html. */
+/**
+ * Strokes of each mark, in the order a hand draws them. pathLength="1" lets
+ * the CSS ink-in animation treat every stroke the same whatever its length.
+ * The O starts at the top and runs counter-clockwise.
+ */
+const STROKES = {
+  [Player.X]: ['M2.2 2.2L7.8 7.8', 'M7.8 2.2L2.2 7.8'],
+  [Player.O]: ['M5 1.9A3.1 3.1 0 1 0 5 8.1A3.1 3.1 0 1 0 5 1.9'],
+};
+
+/** An X or O as inline SVG, one <path class="stroke"> per pen stroke. */
 export function createMark(player) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 10 10');
-  svg.setAttribute('class', 'mark');
-  const use = document.createElementNS(SVG_NS, 'use');
-  use.setAttribute('href', `#mark-${SYMBOL[player]}`);
-  svg.append(use);
+  svg.setAttribute('class', `mark ${SYMBOL[player]}`);
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of STROKES[player]) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('class', 'stroke');
+    path.setAttribute('d', d);
+    path.setAttribute('pathLength', '1');
+    svg.append(path);
+  }
   return svg;
 }
 
