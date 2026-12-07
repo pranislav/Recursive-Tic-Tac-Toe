@@ -14,7 +14,7 @@
  *
  * Shift rule: after (a1, a2, a3) the opponent must play in small board
  * (a2, a3). When that board is closed (won or full), the coordinate where the
- * closure happens is relaxed; see Game#allowedBoards.
+ * closure happens is relaxed, recursively; see Game#allowedBoards.
  */
 
 export const Player = Object.freeze({ X: 1, O: 2 });
@@ -31,7 +31,6 @@ export const Reason = Object.freeze({
   TARGET: 'target', // shift rule applies unchanged
   SMALL_CLOSED: 'small-closed', // target small board closed: a3 relaxed
   MIDDLE_CLOSED: 'middle-closed', // target middle board closed: a2 relaxed
-  ALL_CLOSED: 'all-closed', // nothing matched after relaxing: anywhere
   GAME_OVER: 'game-over',
 });
 
@@ -123,12 +122,15 @@ export class Game {
   /**
    * Small boards the player to move may play in.
    *
-   * The last move (a1, a2, a3) targets small board (a2, a3). Fallback:
-   *  - middle board a2 closed: relax a2, i.e. any open board (*, a3);
-   *    if there is none, any open board;
+   * The last move (a1, a2, a3) targets small board (a2, a3). Fallback, which
+   * relaxes the coordinate where the closure happens:
    *  - only small board (a2, a3) closed: relax a3, i.e. any open board
    *    (a2, *). There always is one, since an open middle board holds an
    *    open small board.
+   *  - middle board a2 closed: relax a2, so every open middle board m becomes
+   *    a candidate target (m, a3), resolved by the same rule: board (m, a3)
+   *    if it is open, otherwise any open board in m. If every (m, a3) is
+   *    closed this allows every open board, so no further case is needed.
    *
    * @returns {{boards: number[], target: {middle: ?number, small: ?number} | null, reason: string}}
    *   target is the board pattern after relaxing; null marks a relaxed coordinate.
@@ -145,10 +147,11 @@ export class Game {
     const { small: middle, cell: small } = splitMove(this.lastMove);
 
     if (this.middle[middle] !== Status.OPEN) {
-      const boards = open.filter((b) => b % 9 === small);
-      return boards.length
-        ? { boards, target: { middle: null, small }, reason: Reason.MIDDLE_CLOSED }
-        : { boards: open, target: anywhere, reason: Reason.ALL_CLOSED };
+      const boards = open.filter((b) => {
+        const candidateOpen = this.small[middleBoardOf(b) * 9 + small] === Status.OPEN;
+        return candidateOpen ? b % 9 === small : true;
+      });
+      return { boards, target: { middle: null, small }, reason: Reason.MIDDLE_CLOSED };
     }
     if (this.small[middle * 9 + small] !== Status.OPEN) {
       const boards = open.filter((b) => middleBoardOf(b) === middle);

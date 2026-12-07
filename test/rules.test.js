@@ -69,22 +69,32 @@ test('closed small board relaxes a3: anywhere in middle board a2', () => {
   assert.deepEqual(allowed.boards, [36, 37, 39, 40, 41, 42, 43, 44]);
 });
 
-test('closed middle board relaxes a2: any open board (*,a3)', () => {
+test('closed middle board relaxes a2: board (m,a3) in every open middle board m', () => {
   const game = position({ lastMove: parseMove(1, 5, 3) });
   game.middle[4] = O;
-  game.small[0 * 9 + 2] = X;
   const allowed = game.allowedBoards();
   assert.equal(allowed.reason, Reason.MIDDLE_CLOSED);
   assert.deepEqual(allowed.target, { middle: null, small: 2 });
-  assert.deepEqual(allowed.boards, [11, 20, 29, 47, 56, 65, 74]);
+  assert.deepEqual(allowed.boards, [2, 11, 20, 29, 47, 56, 65, 74]);
 });
 
-test('when nothing matches after relaxing, any open board is allowed', () => {
+test('after relaxing a2, a closed (m,a3) relaxes a3 inside m', () => {
+  const game = position({ lastMove: parseMove(1, 5, 3) });
+  game.middle[4] = O; // a2 relaxed
+  game.small[0 * 9 + 2] = X; // (1,3) closed: all of middle board 1 opens
+  game.small[0 * 9 + 5] = O; // ...except its closed boards
+  game.middle[6] = X; // closed middle boards stay closed
+  const allowed = game.allowedBoards();
+  assert.equal(allowed.reason, Reason.MIDDLE_CLOSED);
+  assert.deepEqual(allowed.boards, [0, 1, 3, 4, 6, 7, 8, 11, 20, 29, 47, 65, 74]);
+});
+
+test('when every (m,a3) is closed, every open board is allowed', () => {
   const game = position({ lastMove: parseMove(1, 5, 3) });
   game.middle[4] = O;
   for (let m = 0; m < 9; m++) game.small[m * 9 + 2] = X;
   const allowed = game.allowedBoards();
-  assert.equal(allowed.reason, Reason.ALL_CLOSED);
+  assert.equal(allowed.reason, Reason.MIDDLE_CLOSED);
   assert.equal(allowed.boards.length, 81 - 9 - 8);
 });
 

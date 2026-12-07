@@ -69,7 +69,7 @@
         <h2>Rules</h2>
         <p>Cells are numbered 1–9, left to right, top to bottom, at every level. A move (a₁,a₂,a₃) picks middle board a₁, small board a₂ inside it, and cell a₃ inside that.</p>
         <p><b>Shift rule.</b> Your move (a₁,a₂,a₃) sends the opponent to small board (a₂,a₃): their move must be (a₂,a₃,·).</p>
-        <p><b>Closure fallback.</b> A board is closed once won or full. If middle board a₂ is closed, a₂ is relaxed: play in any open board (·,a₃). If only small board (a₂,a₃) is closed, a₃ is relaxed: play anywhere in (a₂,·). If nothing matches, play anywhere.</p>
+        <p><b>Closure fallback.</b> A board is closed once won or full. If small board (a₂,a₃) is closed, a₃ is relaxed: play anywhere in middle board a₂. If middle board a₂ is closed, a₂ is relaxed: play in board (m,a₃) of any middle board m, and where (m,a₃) is closed, anywhere in m.</p>
         <p>Three in a row wins a small board; three small boards in a row win a middle board; three middle boards in a row win the game.</p>
       </div>
 

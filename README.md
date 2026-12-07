@@ -10,9 +10,8 @@ Play online at https://pranislav.github.io/tic-tac-toe/
 - Three in a row wins a small board. Three won small boards in a row win a middle board. Three won middle boards in a row win the game. A board is closed once it is won or full.
 - **Shift rule:** after the move (a₁,a₂,a₃), the opponent must play in small board (a₂,a₃).
 - **Fallback (relax the coordinate where the closure happens):**
-  - If middle board a₂ is closed, a₂ is relaxed: play in any open board (·,a₃).
-  - If only small board (a₂,a₃) is closed, a₃ is relaxed: play anywhere in (a₂,·).
-  - If no open board matches, play anywhere.
+  - If small board (a₂,a₃) is closed, a₃ is relaxed: play anywhere in middle board a₂.
+  - If middle board a₂ is closed, a₂ is relaxed and the rule is applied again inside every open middle board m: play in board (m,a₃) if it is open, otherwise anywhere in m.
 
 ## Features
 

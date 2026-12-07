@@ -20,7 +20,7 @@ const CORNER_BONUS = 0.6;
 const NOISE = 1;
 
 const CORNERS = new Set([0, 2, 6, 8]);
-const RELAXED = new Set([Reason.SMALL_CLOSED, Reason.MIDDLE_CLOSED, Reason.ALL_CLOSED]);
+const RELAXED = new Set([Reason.SMALL_CLOSED, Reason.MIDDLE_CLOSED]);
 
 /**
  * @param {import('./rules.js').Game} game a game that is not over
