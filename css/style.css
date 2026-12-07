@@ -82,11 +82,11 @@ h1 {
   grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
 }
 
-/* The current player's colour; boards get .turn-o on O's turn. */
+/* The current player's colour and cursor (see js/cursor.js); boards get .turn-o on O's turn. */
 .overview,
-.focus { --turn: var(--x); }
+.focus { --turn: var(--x); --turn-cursor: var(--cursor-x, pointer); }
 .overview.turn-o,
-.focus.turn-o { --turn: var(--o); }
+.focus.turn-o { --turn: var(--o); --turn-cursor: var(--cursor-o, pointer); }
 
 .overview {
   width: min(100%, calc(100svh - 110px));
@@ -144,7 +144,7 @@ h1 {
 
 /* Boards the player to move may use. */
 .small.is-active .cell { background: color-mix(in srgb, var(--turn) 13%, var(--bg)); }
-.small.is-active .cell:empty { cursor: pointer; }
+.small.is-active .cell:empty { cursor: var(--turn-cursor); }
 .small.is-active .cell:empty:hover,
 .small.is-active .cell:empty:focus-visible { background: color-mix(in srgb, var(--turn) 38%, var(--bg)); }
 

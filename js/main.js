@@ -4,6 +4,7 @@ import { chooseMove } from './ai.js';
 import { OverviewView, FocusView } from './view.js';
 import { Panel, describePreview } from './panel.js';
 import * as storage from './storage.js';
+import { installMarkCursor } from './cursor.js';
 
 const Mode = Object.freeze({ TWO_PLAYERS: 'two-players', COMPUTER: 'computer' });
 const COMPUTER_PLAYER = Player.O;
@@ -138,6 +139,8 @@ document.getElementById('new-game').addEventListener('click', () => startGame(ne
 document.getElementById('undo').addEventListener('click', undo);
 for (const [value, button] of Object.entries(modeButtons)) button.addEventListener('click', () => setMode(value));
 phoneLayout.addEventListener('change', () => render({ followPlay: false }));
+
+installMarkCursor();
 
 const saved = storage.loadSaved();
 if (saved) {
