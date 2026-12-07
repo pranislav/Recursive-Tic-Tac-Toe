@@ -19,6 +19,6 @@ Tic-tac-toe nested three levels deep (729 cells), in one static `index.html` wit
 - Undo, a move list that marks each fallback, and counts of boards won. The game is saved in the browser.
 - On phones the full board becomes a map: tap it to choose a middle board, then play on the enlarged view.
 
-## Run
+## Play
 
-Open `index.html` in a browser, or serve the folder with GitHub Pages (Settings → Pages → Deploy from branch → `main`, `/ (root)`).
+Play online at https://pranislav.github.io/tic-tac-toe/, or download `index.html` and open it in a browser.
