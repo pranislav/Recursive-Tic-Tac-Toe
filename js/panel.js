@@ -1,0 +1,152 @@
+/** Text in the side panel: whose turn, why there, tally, move log. */
+import { Game, Player, Reason, Status, formatMove, middleBoardOf, splitMove } from './rules.js';
+
+export const NAME = { [Player.X]: 'X', [Player.O]: 'O' };
+
+const RELAXED_TAG = {
+  [Reason.SMALL_CLOSED]: 'a₃ relaxed',
+  [Reason.MIDDLE_CLOSED]: 'a₂ relaxed',
+  [Reason.ALL_CLOSED]: 'free move',
+};
+
+const formatCoordinate = (v) => (v === null ? '·' : String(v + 1));
+
+/** "(5,3)", "(·,3)", "(5,·)" or "any open board". */
+export function formatTarget({ middle, small }) {
+  if (middle === null && small === null) return 'any open board';
+  return `(${formatCoordinate(middle)},${formatCoordinate(small)})`;
+}
+
+/** Why the player to move is restricted the way they are. */
+export function explainAllowed(game, allowed) {
+  if (allowed.reason === Reason.FIRST_MOVE) return 'Opening move: play anywhere.';
+  if (allowed.reason === Reason.GAME_OVER) return '';
+
+  const { small: middle, cell: small } = splitMove(game.lastMove);
+  const pointer = `Last move ${formatMove(game.lastMove)} points to board (${middle + 1},${small + 1}).`;
+  switch (allowed.reason) {
+    case Reason.SMALL_CLOSED:
+      return `${pointer} That small board is closed, so a₃ is relaxed: anywhere in middle board ${middle + 1}.`;
+    case Reason.MIDDLE_CLOSED:
+      return `${pointer} Middle board ${middle + 1} is closed, so a₂ is relaxed: any open board (·,${small + 1}).`;
+    case Reason.ALL_CLOSED:
+      return `${pointer} Middle board ${middle + 1} and every board (·,${small + 1}) are closed, so any open board is allowed.`;
+    default:
+      return pointer;
+  }
+}
+
+/** What playing `move` does, given the game after it. */
+export function describePreview(move, next) {
+  const label = formatMove(move);
+  if (next.result === Status.DRAW) return `${label} ends the game in a draw`;
+  if (next.isOver) return `${label} wins the game`;
+  const allowed = next.allowedBoards();
+  const relaxed = allowed.reason === Reason.TARGET ? '' : ' (relaxed)';
+  return `${label} sends ${NAME[next.turn]} to ${formatTarget(allowed.target)}${relaxed}`;
+}
+
+export class Panel {
+  constructor() {
+    const byId = (id) => document.getElementById(id);
+    this.turnMark = byId('turn-mark');
+    this.turnName = byId('turn-name');
+    this.turnWhere = byId('turn-where');
+    this.explanation = byId('explanation');
+    this.preview = byId('preview');
+    this.log = byId('move-log');
+    this.exampleNote = byId('example-note');
+    this.undoButton = byId('undo');
+    this.overlay = byId('game-over');
+    this.overlayText = byId('game-over-text');
+    this.focusTitle = byId('focus-title');
+    this.focusHint = byId('focus-hint');
+    this.counts = Object.fromEntries([...document.querySelectorAll('[data-count]')].map((el) => [el.dataset.count, el]));
+  }
+
+  /**
+   * @param {Game} game
+   * @param {ReturnType<Game['allowedBoards']>} allowed
+   * @param {{computerThinking: boolean, isExample: boolean, focusMiddle: number}} state
+   */
+  render(game, allowed, { computerThinking, isExample, focusMiddle }) {
+    this.renderTurn(game, allowed, computerThinking);
+    this.renderCounts(game);
+    this.renderLog(game);
+    this.renderFocusHeader(game, allowed, focusMiddle);
+    this.exampleNote.hidden = !isExample;
+    this.undoButton.disabled = game.moves.length === 0;
+    this.overlay.hidden = !game.isOver;
+    this.overlayText.textContent = game.result === Status.DRAW ? 'Draw' : `${NAME[game.result]} wins`;
+    this.showPreview('');
+  }
+
+  renderTurn(game, allowed, computerThinking) {
+    const mark = game.turn === Player.X ? 'x' : 'o';
+    this.turnMark.querySelector('use').setAttribute('href', `#mark-${mark}`);
+    this.turnMark.style.color = `var(--${mark})`;
+    if (game.isOver) {
+      this.turnName.textContent = 'Game over';
+      this.turnWhere.textContent = '';
+    } else {
+      this.turnName.textContent = computerThinking ? 'O (computer) thinking' : `${NAME[game.turn]} to play`;
+      const { target } = allowed;
+      this.turnWhere.textContent = target.middle === null && target.small === null
+        ? 'anywhere open'
+        : `in board ${formatTarget(target)}`;
+    }
+    this.explanation.textContent = explainAllowed(game, allowed);
+  }
+
+  renderCounts(game) {
+    const count = (statuses, player) => statuses.filter((s) => s === player).length;
+    this.counts['small-x'].textContent = count(game.small, Status.X);
+    this.counts['small-o'].textContent = count(game.small, Status.O);
+    this.counts['middle-x'].textContent = count(game.middle, Status.X);
+    this.counts['middle-o'].textContent = count(game.middle, Status.O);
+    this.counts['moves-x'].textContent = Math.ceil(game.moves.length / 2);
+    this.counts['moves-o'].textContent = Math.floor(game.moves.length / 2);
+  }
+
+  /** Newest first; each row notes the fallback the move triggered for the reply. */
+  renderLog(game) {
+    const replay = new Game();
+    const rows = game.moves.map((move, i) => {
+      const player = replay.turn;
+      replay.play(move);
+      const row = document.createElement('li');
+      const number = document.createElement('i');
+      number.textContent = `${i + 1}.`;
+      const who = document.createElement('span');
+      who.className = player === Player.X ? 'ink-x' : 'ink-o';
+      who.textContent = NAME[player];
+      const where = document.createElement('span');
+      where.textContent = formatMove(move);
+      const tag = document.createElement('em');
+      tag.textContent = RELAXED_TAG[replay.allowedBoards().reason] ?? '';
+      row.append(number, who, where, tag);
+      return row;
+    });
+    if (!rows.length) {
+      const empty = document.createElement('li');
+      empty.textContent = 'No moves yet.';
+      rows.push(empty);
+    }
+    this.log.replaceChildren(...rows.reverse());
+  }
+
+  renderFocusHeader(game, allowed, middle) {
+    const status = game.middle[middle];
+    const suffix = status === Status.DRAW ? ' (drawn)' : status === Status.OPEN ? '' : ` (won by ${NAME[status]})`;
+    this.focusTitle.textContent = `Middle board ${middle + 1}${suffix}`;
+    const playable = new Set(allowed.boards.map(middleBoardOf));
+    if (game.isOver) this.focusHint.textContent = '';
+    else if (!playable.has(middle)) this.focusHint.textContent = 'Not playable now. Tap the map to switch.';
+    else if (playable.size > 1) this.focusHint.textContent = 'Tap the map to pick another board.';
+    else this.focusHint.textContent = '';
+  }
+
+  showPreview(text) {
+    this.preview.textContent = text;
+  }
+}

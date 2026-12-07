@@ -1,0 +1,401 @@
+/* Recursive tic-tac-toe
+ * Look: a printed puzzle grid with three ruling weights, vermilion X, cobalt O.
+ * Layout: board left and panel right on wide screens; on phones a map of the
+ * whole board, the turn card beside it, and one middle board drawn large. */
+
+/* ---------- Theme ---------- */
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #101216);
+  --ink: light-dark(#15171c, #e9eaee);
+  --soft: light-dark(#5d6370, #a3a8b4);
+  --hair: light-dark(#dcdfe5, #2a2e37);
+  --rule: light-dark(#a3a9b4, #4b515d);
+  --panel: light-dark(#f4f5f7, #181b21);
+  --x: light-dark(#dd3b25, #ff6a52);
+  --o: light-dark(#1646c8, #6f9dff);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+[hidden] { display: none !important; }
+
+html,
+body { margin: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 Archivo, system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+/* ---------- Page layout ---------- */
+
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 20px max(3vw, 16px) 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 340px);
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas:
+    "header header"
+    "board  turn"
+    "board  side";
+  gap: 14px 32px;
+  align-items: start;
+}
+
+.page-header { grid-area: header; }
+.board-area { grid-area: board; position: relative; }
+.turn-card { grid-area: turn; }
+.focus-panel { grid-area: focus; display: none; }
+.side { grid-area: side; display: grid; gap: 14px; }
+
+h1 {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.subtitle {
+  margin: 6px 0 0;
+  color: var(--soft);
+}
+
+/* ---------- Boards ---------- */
+
+.grid3 {
+  display: grid;
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+}
+
+/* The current player's colour; boards get .turn-o on O's turn. */
+.overview,
+.focus { --turn: var(--x); }
+.overview.turn-o,
+.focus.turn-o { --turn: var(--o); }
+
+.overview {
+  width: min(100%, calc(100svh - 110px));
+  min-width: 300px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  gap: 5px;
+  padding: 5px;
+  background: var(--ink);
+  border-radius: 6px;
+}
+
+.middle {
+  position: relative;
+  gap: 3px;
+  background: var(--rule);
+}
+
+.middle.focus {
+  width: 100%;
+  aspect-ratio: 1;
+  gap: 4px;
+  padding: 4px;
+  background: var(--ink);
+  border-radius: 8px;
+}
+
+.small {
+  position: relative;
+  gap: 1px;
+  background: var(--hair);
+}
+
+.cell {
+  all: unset;
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+
+.cell .mark { width: 78%; height: 78%; }
+.focus .cell .mark { width: 70%; height: 70%; }
+.cell.x { color: var(--x); }
+.cell.o { color: var(--o); }
+
+.cell:focus-visible {
+  outline: 2px solid var(--turn);
+  outline-offset: -2px;
+  z-index: 2;
+}
+
+.cell.is-last { box-shadow: inset 0 0 0 2px var(--ink); }
+.focus .cell.is-last { box-shadow: inset 0 0 0 3px var(--ink); }
+
+/* Boards the player to move may use. */
+.small.is-active .cell { background: color-mix(in srgb, var(--turn) 13%, var(--bg)); }
+.small.is-active .cell:empty { cursor: pointer; }
+.small.is-active .cell:empty:hover,
+.small.is-active .cell:empty:focus-visible { background: color-mix(in srgb, var(--turn) 38%, var(--bg)); }
+
+/* Where a hovered move would send the opponent. */
+.small.is-target {
+  outline: 2px dashed var(--target);
+  outline-offset: -2px;
+  z-index: 3;
+}
+
+/* ---------- Marks ---------- */
+
+.mark use {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.cell.is-last .mark use {
+  stroke-dasharray: 30;
+  animation: ink-in 0.35s ease-out;
+}
+
+@keyframes ink-in {
+  from { stroke-dashoffset: 30; }
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell.is-last .mark use { animation: none; }
+}
+
+/* ---------- Closed boards ---------- */
+
+.stamp {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.stamp .mark { width: 100%; height: 100%; }
+.won-x > .stamp,
+.won-o > .stamp { display: block; }
+.won-x > .stamp { color: var(--x); }
+.won-o > .stamp { color: var(--o); }
+.small > .stamp use { stroke-width: 1.3; }
+.middle > .stamp use { stroke-width: 1.1; }
+
+.small:is(.won-x, .won-o, .drawn) .cell { background: color-mix(in srgb, var(--bg) 70%, var(--hair)); }
+.small:is(.won-x, .won-o) .cell .mark { opacity: 0.28; }
+.small.drawn .cell .mark { opacity: 0.45; }
+.middle:is(.won-x, .won-o, .drawn) .small { opacity: 0.35; }
+.middle:is(.won-x, .won-o) { background: color-mix(in srgb, var(--rule) 50%, var(--bg)); }
+
+/* ---------- Game over ---------- */
+
+.game-over {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  z-index: 10;
+}
+
+.game-over-box {
+  background: var(--bg);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 22px 28px;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.game-over-box .button { display: block; margin: 12px auto 0; }
+
+/* ---------- Panel ---------- */
+
+.card {
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+
+.turn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.turn .mark { width: 46px; height: 46px; flex: none; }
+.turn .mark use { stroke-width: 1.9; }
+
+.turn-name {
+  display: block;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.turn-where { color: var(--soft); font-size: 15px; }
+.explanation { margin: 10px 0 0; font-size: 15px; min-height: 1.5em; }
+
+.preview {
+  margin: 8px 0 0;
+  min-height: 1.5em;
+  color: var(--soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 600 15px Archivo, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.button:hover { background: var(--hair); }
+.button:focus-visible { outline: 3px solid var(--o); outline-offset: 2px; }
+.button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.button:disabled { opacity: 0.4; cursor: default; }
+
+.segmented { display: flex; }
+.segmented .button { flex: 1; border-radius: 0; }
+.segmented .button:first-child { border-radius: 8px 0 0 8px; }
+.segmented .button:last-child { border-radius: 0 8px 8px 0; margin-left: -1.5px; }
+
+.tally {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 2px 14px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tally > :not(:nth-child(3n + 1)) { text-align: right; }
+.tally .head { color: var(--soft); font-size: 14px; }
+
+.ink-x { color: var(--x); font-weight: 800; }
+.ink-o { color: var(--o); font-weight: 800; }
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.rules p { margin: 0 0 8px; font-size: 15px; }
+.rules p:last-child { margin: 0; }
+
+.move-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 200px;
+  overflow: auto;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.move-log li {
+  display: flex;
+  gap: 10px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.move-log i { width: 2.4em; flex: none; color: var(--soft); font-style: normal; text-align: right; }
+.move-log em { margin-left: auto; color: var(--soft); font-style: normal; white-space: nowrap; }
+
+.note { margin: 6px 0 0; color: var(--soft); font-size: 13px; }
+
+/* ---------- Enlarged middle board (phones) ---------- */
+
+.focus-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 2px 8px;
+  font-size: 15px;
+}
+
+.focus-title { font-weight: 800; white-space: nowrap; }
+.focus-hint { color: var(--soft); font-size: 13px; text-align: right; }
+
+.middle.is-selected {
+  outline: 3px solid var(--turn);
+  outline-offset: 1px;
+  z-index: 6;
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 860px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: "header" "board" "turn" "side";
+  }
+
+  .overview { width: 100%; min-width: 0; }
+}
+
+@media (max-width: 600px) {
+  .page {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-areas:
+      "header header"
+      "board  turn"
+      "focus  focus"
+      "side   side";
+    padding: 12px 12px 32px;
+    gap: 12px;
+  }
+
+  h1 { font-size: 24px; }
+  .subtitle { font-size: 14px; margin-top: 4px; }
+
+  /* The overview is a map: tapping chooses a middle board, it does not play. */
+  .overview { gap: 3px; padding: 3px; border-radius: 4px; }
+  .overview .middle { gap: 1px; }
+  .overview .small { background: color-mix(in srgb, var(--hair) 60%, var(--bg)); }
+  .overview .cell { cursor: pointer; }
+  .overview .small.is-active .cell:empty:hover { background: color-mix(in srgb, var(--turn) 13%, var(--bg)); }
+
+  .turn-card { padding: 10px 12px; }
+  .turn { gap: 8px; }
+  .turn .mark { width: 30px; height: 30px; }
+  .turn-name { font-size: 19px; }
+  .turn-where { font-size: 13px; }
+  .explanation { margin-top: 6px; font-size: 13px; line-height: 1.35; }
+  .preview { display: none; }
+
+  .focus-panel { display: block; }
+
+  .game-over-box { padding: 12px 14px; font-size: 18px; }
+  .game-over-box .button { min-height: 40px; padding: 0 10px; }
+}

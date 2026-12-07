@@ -1,381 +1,90 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recursive tic-tac-toe</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<style>
-/* VOICE everyday game, precise and calm, the board does the talking
-   IDEA a printed puzzle grid: three nested ruling weights, like engineer's graph paper
-   PICTURE the 27x27 board itself, playable boards tinted in the mover's ink, won boards stamped
-   COLOUR white paper / night ink, vermilion X, cobalt O, grey rules
-   TYPE Archivo 800 + Archivo
-   LAYOUT laptop: board left filling the height, rule panel right; phone: title, board, panel */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101216);--ink:light-dark(#15171c,#e9eaee);--soft:light-dark(#5d6370,#a3a8b4);--hair:light-dark(#dcdfe5,#2a2e37);--mid:light-dark(#a3a9b4,#4b515d);--panel:light-dark(#f4f5f7,#181b21);--x:light-dark(#dd3b25,#ff6a52);--o:light-dark(#1646c8,#6f9dff)}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1240px;margin:0 auto;padding:20px max(3vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,340px);grid-template-rows:auto auto 1fr;grid-template-areas:'h h' 'b t' 'b s';gap:14px 32px;align-items:start}
-h1{grid-area:h}
-#bw{grid-area:b}
-#tc{grid-area:t}
-aside{grid-area:s}
-#fv{grid-area:f;display:none}
-h1{grid-column:1/-1;margin:0;font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em}
-h1 small{display:block;font-weight:400;font-size:16px;letter-spacing:0;color:var(--soft);margin-top:6px}
-#bw{position:relative;border-radius:6px}
-#board{--pc:var(--x);width:min(100%,calc(100svh - 110px));min-width:300px;aspect-ratio:1;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:5px;padding:5px;background:var(--ink);border-radius:6px;margin:0 auto}
-#board.po{--pc:var(--o)}
-.L2{position:relative;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:3px;background:var(--mid)}
-.L3{position:relative;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:1px;background:var(--hair);outline-offset:-2px}
-.c{all:unset;position:relative;background:var(--bg);display:grid;place-items:center;cursor:default}
-.c svg{width:78%;height:78%}
-.L3.on .c{background:color-mix(in srgb,var(--pc) 13%,var(--bg))}
-.L3.on .c:empty{cursor:pointer}
-.L3.on .c:empty:hover,.L3.on .c:empty:focus-visible{background:color-mix(in srgb,var(--pc) 38%,var(--bg))}
-.c:focus-visible{outline:2px solid var(--pc);outline-offset:-2px;z-index:2}
-.L3.nx{outline:2px dashed var(--nc);z-index:3}
-.c.last{box-shadow:inset 0 0 0 2px var(--ink)}
-.c.x{color:var(--x)}.c.o{color:var(--o)}
-use{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
-.new use{stroke-dasharray:30;animation:ink .35s ease-out}
-@keyframes ink{from{stroke-dashoffset:30}to{stroke-dashoffset:0}}
-@media(prefers-reduced-motion:reduce){.new use{animation:none}}
-.stamp{position:absolute;inset:0;pointer-events:none;display:none;z-index:4}
-.stamp svg{width:100%;height:100%}
-.w1>.stamp,.w2>.stamp{display:block}
-.w1>.stamp{color:var(--x)}.w2>.stamp{color:var(--o)}
-.L3.w1 .c,.L3.w2 .c,.L3.dr .c{background:color-mix(in srgb,var(--bg) 70%,var(--hair))}
-.L3.w1 .c svg,.L3.w2 .c svg{opacity:.28}
-.L3.dr .c svg{opacity:.45}
-.L2.w1 .L3,.L2.w2 .L3,.L2.dr .L3{opacity:.35}
-.L2>.stamp use{stroke-width:1.1}
-.L3>.stamp use{stroke-width:1.3}
-.L2.w1,.L2.w2{background:color-mix(in srgb,var(--mid) 50%,var(--bg))}
-aside{display:grid;gap:14px}
-.card{background:var(--panel);border-radius:10px;padding:16px 18px}
-.turn{display:flex;align-items:center;gap:14px}
-.turn svg{width:46px;height:46px;flex:none}
-.turn svg use{stroke-width:1.9}
-.turn b{font-size:26px;font-weight:800;line-height:1.1;display:block}
-#where{color:var(--soft);font-size:15px}
-#why{margin:10px 0 0;font-size:15px;min-height:1.5em}
-#hov{margin:8px 0 0;font-size:14px;color:var(--soft);min-height:1.5em;font-variant-numeric:tabular-nums}
-.row{display:flex;flex-wrap:wrap;gap:8px}
-button.b{font:600 15px Archivo,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
-button.b:hover{background:var(--hair)}
-button.b:focus-visible{outline:3px solid var(--o);outline-offset:2px}
-button.b[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-button.b:disabled{opacity:.4;cursor:default}
-.seg{display:flex}
-.seg button.b{border-radius:0;flex:1}
-.seg button.b:first-child{border-radius:8px 0 0 8px}
-.seg button.b:last-child{border-radius:0 8px 8px 0;margin-left:-1.5px}
-.tally{display:grid;grid-template-columns:auto 1fr 1fr;gap:2px 14px;font-size:15px;font-variant-numeric:tabular-nums}
-.tally span:nth-child(3n+2),.tally span:nth-child(3n){text-align:right}
-.tally .h{color:var(--soft);font-size:14px}
-.kx{color:var(--x);font-weight:800}.ko{color:var(--o);font-weight:800}
-h2{font-size:16px;margin:0 0 6px;font-weight:800}
-.rules p{margin:0 0 8px;font-size:15px}
-.rules p:last-child{margin:0}
-#log{list-style:none;margin:0;padding:0;max-height:200px;overflow:auto;font-size:14px;font-variant-numeric:tabular-nums}
-#log li{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--hair)}
-#log li i{font-style:normal;color:var(--soft);width:2.4em;text-align:right;flex:none}
-#log li em{font-style:normal;color:var(--soft);margin-left:auto;white-space:nowrap}
-#over{position:absolute;inset:0;display:none;place-items:center;background:color-mix(in srgb,var(--bg) 55%,transparent);z-index:10}
-#over.show{display:grid}
-#over div{background:var(--bg);border:2px solid var(--ink);border-radius:12px;padding:22px 28px;text-align:center;font-size:30px;font-weight:800}
-#over div button{margin-top:12px}
-.note{font-size:13px;color:var(--soft);margin:0}
-#focus{--pc:var(--x);width:100%;aspect-ratio:1;gap:4px;padding:4px;background:var(--ink);border-radius:8px}
-#focus.po{--pc:var(--o)}
-#focus .c svg{width:70%;height:70%}
-#focus .c.last{box-shadow:inset 0 0 0 3px var(--ink)}
-.fvh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 2px 8px;font-size:15px}
-.fvh b{font-weight:800}
-.fvh span{color:var(--soft);font-size:13px;text-align:right}
-.L2.sel{outline:3px solid var(--pc);outline-offset:1px;z-index:6}
-@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:'h' 'b' 't' 's'}#board{width:100%;min-width:0}}
-@media(max-width:600px){
-.wrap{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-areas:'h h' 'b t' 'f f' 's s';padding:12px 12px 32px;gap:12px}
-h1{font-size:24px}
-h1 small{font-size:14px;margin-top:4px}
-#board{gap:3px;padding:3px;border-radius:4px}
-#board .L2{gap:1px}
-#board .L3{gap:1px;background:color-mix(in srgb,var(--hair) 60%,var(--bg))}
-.L3.on .c:empty:hover{background:color-mix(in srgb,var(--pc) 13%,var(--bg))}
-#board .c{cursor:pointer}
-#tc{padding:10px 12px}
-.turn{gap:8px}
-.turn svg{width:30px;height:30px}
-.turn b{font-size:19px}
-#where{font-size:13px}
-#why{font-size:13px;line-height:1.35;margin-top:6px}
-#hov{display:none}
-#fv{display:block}
-#over div{font-size:18px;padding:12px 14px}
-#over div button{min-height:40px;padding:0 10px}
-}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recursive tic-tac-toe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<symbol id="gx" viewBox="0 0 10 10"><path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8"/></symbol>
-<symbol id="go" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.1"/></symbol>
-</svg>
-<div class="wrap">
-<h1>Recursive tic-tac-toe<small>Three levels deep. Move (a₁,a₂,a₃) sends your opponent to board (a₂,a₃).</small></h1>
-<div id="bw"><div id="board" role="grid" aria-label="Game board"></div><div id="over"><div><span id="ovt"></span><br><button class="b" id="ovn">New game</button></div></div></div>
-<div class="card" id="tc">
-<div class="turn"><svg id="tsym" viewBox="0 0 10 10"><use href="#gx"/></svg><div><b id="tname">X to play</b><span id="where"></span></div></div>
-<p id="why"></p>
-<p id="hov"></p>
-</div>
-<div id="fv"><div class="fvh"><b id="fvt"></b><span id="fvn"></span></div><div class="L2" id="focus" role="grid" aria-label="Enlarged middle board"></div></div>
-<aside>
-<div class="row">
-<button class="b" id="newb">New game</button>
-<button class="b" id="undob">Undo</button>
-</div>
-<div class="seg" role="group" aria-label="Opponent">
-<button class="b" id="mode2p" aria-pressed="true">Two players</button>
-<button class="b" id="modeai" aria-pressed="false">Computer plays O</button>
-</div>
-<div class="card"><div class="tally" id="tally"></div></div>
-<div class="card rules">
-<h2>Rules</h2>
-<p>Cells are numbered 1–9, left to right, top to bottom, at every level. A move (a₁,a₂,a₃) picks big board a₁, middle board a₂ and cell a₃.</p>
-<p><b>Shift rule.</b> Your move (a₁,a₂,a₃) sends the opponent to small board (a₂,a₃): their move must be (a₂,a₃,·).</p>
-<p><b>Closure fallback.</b> A board is closed once won or full. If middle board a₂ is closed, a₂ is relaxed: play in any open (·,a₃). If only small board (a₂,a₃) is closed, a₃ is relaxed: play anywhere in (a₂,·). If nothing matches, play anywhere.</p>
-<p>Three in a row wins a small board; three small boards in a row win a middle board; three middle boards in a row win the game.</p>
-</div>
-<div class="card"><h2>Moves</h2><ol id="log"></ol><p class="note" id="lognote"></p></div>
-</aside>
-</div>
-<script>
-{
-const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-const judge=a=>{for(const[p,q,r]of LINES){const v=a[p];if((v===1||v===2)&&v===a[q]&&v===a[r])return v}return a.every(v=>v!==0)?3:0};
-const fresh=()=>({c:new Array(729).fill(0),b3:new Array(81).fill(0),b2:new Array(9).fill(0),b1:0,turn:1,target:null,moves:[]});
-const clone=S=>({c:S.c.slice(),b3:S.b3.slice(),b2:S.b2.slice(),b1:S.b1,turn:S.turn,target:S.target,moves:S.moves.slice()});
-const NAME=['','X','O'];
-const co=m=>[(m/81|0)+1,((m/9|0)%9)+1,m%9+1];
-const fmtT=t=>'('+t.map(v=>v===null?'·':v+1).join(',')+')';
+  <!-- Shapes for X and O, drawn with <use href="#mark-x"> / "#mark-o". -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <symbol id="mark-x" viewBox="0 0 10 10"><path d="M2.2 2.2L7.8 7.8M7.8 2.2L2.2 7.8"/></symbol>
+    <symbol id="mark-o" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.1"/></symbol>
+  </svg>
 
-function play(S,m){
-  const sb=m/9|0,i=sb/9|0,j=sb%9,k=m%9;
-  S.c[m]=S.turn;
-  S.b3[sb]=judge(S.c.slice(sb*9,sb*9+9));
-  if(S.b3[sb]){S.b2[i]=judge(S.b3.slice(i*9,i*9+9));if(S.b2[i])S.b1=judge(S.b2)}
-  S.moves.push(m);S.turn=3-S.turn;S.target=[j,k];
-}
-// Legal small boards, with the shift rule and coordinate relaxation.
-function legal(S){
-  if(S.b1)return{boards:[],t:null,why:[]};
-  const all=[];for(let s=0;s<81;s++)if(!S.b3[s]&&!S.b2[s/9|0])all.push(s);
-  if(!S.target)return{boards:all,t:[null,null],why:['first']};
-  let[t2,t3]=S.target;const why=[];
-  if(S.b2[t2]){why.push('a2');t2=null}
-  else if(S.b3[t2*9+t3]){why.push('a3');t3=null}
-  let b=all.filter(s=>(t2===null||(s/9|0)===t2)&&(t3===null||s%9===t3));
-  if(!b.length){why.push('all');t2=t3=null;b=all}
-  return{boards:b,t:[t2,t3],why};
-}
-function isLegal(S,m){return!S.c[m]&&legal(S).boards.includes(m/9|0)}
-// What placing p at cell k of small board sb would win: 0 nothing, 1 small, 2 middle, 3 game.
-function gain(S,sb,k,p){
-  const m=sb*9+k;if(S.c[m])return 0;
-  S.c[m]=p;const r3=judge(S.c.slice(sb*9,sb*9+9));S.c[m]=0;if(r3!==p)return 0;
-  const i=sb/9|0,o3=S.b3[sb];S.b3[sb]=p;const r2=judge(S.b3.slice(i*9,i*9+9));S.b3[sb]=o3;if(r2!==p)return 1;
-  const o2=S.b2[i];S.b2[i]=p;const r1=judge(S.b2);S.b2[i]=o2;return r1===p?3:2;
-}
-const VAL=[0,20,220,1e6];
-function aiMove(S){
-  const me=S.turn,op=3-me;let best=-Infinity,pick=null;
-  for(const sb of legal(S).boards)for(let k=0;k<9;k++){
-    const m=sb*9+k;if(S.c[m])continue;
-    let sc=Math.random();
-    sc+=VAL[gain(S,sb,k,me)]+0.8*VAL[gain(S,sb,k,op)];
-    const T=clone(S);play(T,m);
-    if(T.b1===me){sc=1e9}
-    else{
-      const nl=legal(T);let threat=0;
-      for(const s2 of nl.boards)for(let q=0;q<9;q++)threat=Math.max(threat,VAL[gain(T,s2,q,op)]);
-      sc-=threat*0.9;
-      if(nl.why.length&&nl.why[0]!=='first')sc-=4+nl.boards.length/12;
-    }
-    if(k===4)sc+=1.5;else if(k%2===0)sc+=.6;
-    if(sc>best){best=sc;pick=m}
-  }
-  return pick;
-}
+  <main class="page">
+    <header class="page-header">
+      <h1>Recursive tic-tac-toe</h1>
+      <p class="subtitle">Three levels deep. Move (a₁,a₂,a₃) sends your opponent to board (a₂,a₃).</p>
+    </header>
 
-// DOM
-const board=document.getElementById('board'),bw=document.getElementById('bw');
-const mark=p=>p?`<svg viewBox="0 0 10 10"><use href="#g${p===1?'x':'o'}"/></svg>`:'';
-let html='';
-for(let i=0;i<9;i++){
-  html+=`<div class="L2" id="m${i}">`;
-  for(let j=0;j<9;j++){
-    const sb=i*9+j;html+=`<div class="L3" id="s${sb}">`;
-    for(let k=0;k<9;k++){const m=sb*9+k,[a,b,c]=co(m);html+=`<button class="c" id="c${m}" data-m="${m}" aria-label="(${a},${b},${c})"></button>`}
-    html+=`<div class="stamp"></div></div>`;
-  }
-  html+=`<div class="stamp"></div></div>`;
-}
-board.innerHTML=html;
-const cells=[...Array(729)].map((_,m)=>document.getElementById('c'+m));
-const smalls=[...Array(81)].map((_,s)=>document.getElementById('s'+s));
-const mids=[...Array(9)].map((_,i)=>document.getElementById('m'+i));
-const $=id=>document.getElementById(id);
-const focus=$('focus');
-{let h='';for(let j=0;j<9;j++){h+=`<div class="L3" id="fs${j}">`;for(let k=0;k<9;k++)h+=`<button class="c" id="f${j*9+k}"></button>`;h+=`<div class="stamp"></div></div>`}focus.innerHTML=h+`<div class="stamp"></div>`}
-const fcells=[...Array(81)].map((_,q)=>$('f'+q)),fsmalls=[...Array(9)].map((_,j)=>$('fs'+j));
-const fshown=new Array(81).fill('');
-const mq=matchMedia('(max-width:600px)');
-let fi=4;
+    <section class="board-area" aria-label="Game board">
+      <div class="overview grid3" id="overview"></div>
+      <div class="game-over" id="game-over" hidden>
+        <div class="game-over-box">
+          <span id="game-over-text"></span>
+          <button class="button" id="game-over-new" type="button">New game</button>
+        </div>
+      </div>
+    </section>
 
-let S=fresh(),mode='2p',lastDrawn=-1,lastF=-1,aiTimer=0,sample=false;
-const shown=new Array(729).fill(0);
+    <section class="card turn-card" aria-live="polite">
+      <div class="turn">
+        <svg class="mark" id="turn-mark" viewBox="0 0 10 10" aria-hidden="true"><use href="#mark-x"/></svg>
+        <div>
+          <span class="turn-name" id="turn-name">X to play</span>
+          <span class="turn-where" id="turn-where"></span>
+        </div>
+      </div>
+      <p class="explanation" id="explanation"></p>
+      <p class="preview" id="preview"></p>
+    </section>
 
-function setStatus(el,v){
-  el.classList.toggle('w1',v===1);el.classList.toggle('w2',v===2);el.classList.toggle('dr',v===3);
-  el.lastElementChild.innerHTML=v===1||v===2?mark(v):'';
-}
-function whyText(L,S){
-  if(!S.target)return'Opening move: play anywhere.';
-  const[j,k]=S.target,prev=co(S.moves[S.moves.length-1]);
-  const base=`Last move (${prev.join(',')}) points to board (${j+1},${k+1}).`;
-  if(L.why.includes('all'))return base+(L.why[0]==='a2'?` Middle board ${j+1} is closed and every (·,${k+1}) is closed too,`:` It is closed,`)+' so any open board is allowed.';
-  if(L.why[0]==='a2')return base+` Middle board ${j+1} is closed, so a₂ is relaxed: any open board (·,${k+1}).`;
-  if(L.why[0]==='a3')return base+` That small board is closed, so a₃ is relaxed: anywhere in middle board ${j+1}.`;
-  return base;
-}
-function render(){
-  const L=legal(S),on=new Set(L.boards),last=S.moves.length?S.moves[S.moves.length-1]:-1;
-  for(let m=0;m<729;m++){
-    const v=S.c[m],el=cells[m];
-    if(shown[m]!==v){el.innerHTML=mark(v);el.className='c'+(v===1?' x':v===2?' o':'');shown[m]=v}
-    el.classList.toggle('last',m===last);
-    el.classList.toggle('new',m===last&&m!==lastDrawn);
-    el.tabIndex=v||!on.has(m/9|0)?-1:0;
-  }
-  lastDrawn=last;
-  for(let s=0;s<81;s++){setStatus(smalls[s],S.b3[s]);smalls[s].classList.toggle('on',on.has(s));smalls[s].classList.remove('nx')}
-  for(let i=0;i<9;i++)setStatus(mids[i],S.b2[i]);
-  board.classList.toggle('po',S.turn===2);
-  $('tsym').innerHTML=`<use href="#g${S.turn===1?'x':'o'}"/>`;
-  $('tsym').style.color=`var(--${S.turn===1?'x':'o'})`;
-  const comp=mode==='ai'&&S.turn===2;
-  $('tname').textContent=S.b1?'Game over':NAME[S.turn]+(comp?' (computer) thinking':' to play');
-  $('where').textContent=S.b1?'':L.t[0]===null&&L.t[1]===null?'anywhere open':'in board '+fmtT(L.t);
-  $('why').textContent=S.b1?'':whyText(L,S);
-  $('hov').textContent='';
-  const cnt=(arr,p)=>arr.filter(v=>v===p).length;
-  $('tally').innerHTML=`<span class="h">Boards won</span><span class="h kx">X</span><span class="h ko">O</span>`+
-    `<span>Small (of 81)</span><span>${cnt(S.b3,1)}</span><span>${cnt(S.b3,2)}</span>`+
-    `<span>Middle (of 9)</span><span>${cnt(S.b2,1)}</span><span>${cnt(S.b2,2)}</span>`+
-    `<span>Moves</span><span>${Math.ceil(S.moves.length/2)}</span><span>${S.moves.length>>1}</span>`;
-  // log, most recent first, with the relaxation the move triggered
-  const R=fresh();const rows=[];
-  for(const m of S.moves){play(R,m);const l=legal(R);const tag=l.why.includes('all')?'free move':l.why[0]==='a2'?'a₂ relaxed':l.why[0]==='a3'?'a₃ relaxed':'';rows.push([R.moves.length,3-R.turn,co(m),tag])}
-  $('log').innerHTML=rows.reverse().map(([n,p,c,t])=>`<li><i>${n}.</i><span class="${p===1?'kx':'ko'}">${NAME[p]}</span><span>(${c.join(',')})</span><em>${t}</em></li>`).join('')||'<li>No moves yet.</li>';
-  $('lognote').textContent=sample?'Example opening loaded. New game clears it.':'';
-  $('undob').disabled=!S.moves.length;
-  const ov=$('over');
-  if(S.b1){ov.classList.add('show');$('ovt').textContent=S.b1===3?'Draw':NAME[S.b1]+' wins'}else ov.classList.remove('show');
-  // enlarged view: follow play when it is confined to one middle board
-  const mo=[...new Set(L.boards.map(s=>s/9|0))];
-  if(mo.length===1||(mo.length&&!mo.includes(fi)))fi=mo[0];
-  renderFocus();
-  window.claude?.hot?.snapshot?.(()=>({moves:S.moves,mode}));
-  try{localStorage.setItem('rttt',JSON.stringify({moves:S.moves,mode}))}catch(e){}
-}
-function renderFocus(){
-  const L=legal(S),on=new Set(L.boards),last=S.moves.length?S.moves[S.moves.length-1]:-1;
-  for(let q=0;q<81;q++){
-    const m=fi*81+q,v=S.c[m],el=fcells[q],key=m+':'+v;
-    if(fshown[q]!==key){el.innerHTML=mark(v);el.className='c'+(v===1?' x':v===2?' o':'');el.dataset.m=m;const[a,b,c]=co(m);el.setAttribute('aria-label',`(${a},${b},${c})`);fshown[q]=key}
-    el.classList.toggle('last',m===last);
-    el.classList.toggle('new',m===last&&m!==lastF);
-  }
-  lastF=last;
-  for(let j=0;j<9;j++){setStatus(fsmalls[j],S.b3[fi*9+j]);fsmalls[j].classList.toggle('on',on.has(fi*9+j))}
-  setStatus(focus,S.b2[fi]);
-  focus.classList.toggle('po',S.turn===2);
-  for(let i=0;i<9;i++)mids[i].classList.toggle('sel',mq.matches&&i===fi);
-  const mo=new Set(L.boards.map(s=>s/9|0));
-  $('fvt').textContent=`Middle board ${fi+1}`+(S.b2[fi]?(S.b2[fi]===3?' (drawn)':` (won by ${NAME[S.b2[fi]]})`):'');
-  $('fvn').textContent=S.b1?'':!mo.has(fi)?'Not playable now. Tap the map to switch.':mo.size>1?'Tap the map to pick another board.':'';
-}
-function doMove(m){
-  if(!isLegal(S,m))return;
-  play(S,m);sample=false;render();queueAI();
-}
-function queueAI(){
-  clearTimeout(aiTimer);
-  if(mode==='ai'&&S.turn===2&&!S.b1)aiTimer=setTimeout(()=>{const m=aiMove(S);if(m!==null){play(S,m);render()}},420);
-}
-function load(moves){S=fresh();for(const m of moves||[])if(Number.isInteger(m)&&m>=0&&m<729&&isLegal(S,m))play(S,m)}
-function setMode(md){mode=md;$('mode2p').setAttribute('aria-pressed',md==='2p');$('modeai').setAttribute('aria-pressed',md==='ai');render();queueAI()}
+    <section class="focus-panel" aria-label="Enlarged middle board">
+      <div class="focus-header">
+        <span class="focus-title" id="focus-title"></span>
+        <span class="focus-hint" id="focus-hint"></span>
+      </div>
+      <div class="middle focus grid3" id="focus"></div>
+    </section>
 
-board.addEventListener('click',e=>{
-  const c=e.target.closest('.c');if(!c)return;
-  if(mq.matches){fi=+c.dataset.m/81|0;renderFocus();return}
-  if(mode==='ai'&&S.turn===2)return;
-  doMove(+c.dataset.m);
-});
-focus.addEventListener('click',e=>{
-  const c=e.target.closest('.c');if(!c||(mode==='ai'&&S.turn===2))return;
-  doMove(+c.dataset.m);
-});
-mq.addEventListener('change',renderFocus);
-board.addEventListener('pointerover',e=>{
-  const c=e.target.closest('.c');
-  for(const s of smalls)s.classList.remove('nx');
-  if(!c||S.b1)return;
-  const m=+c.dataset.m,[a,b,d]=co(m);
-  if(!isLegal(S,m)){$('hov').textContent=S.c[m]?`(${a},${b},${d}) is taken`:`(${a},${b},${d}) is not playable now`;return}
-  const T=clone(S);play(T,m);const L=legal(T);
-  board.style.setProperty('--nc',`var(--${T.turn===1?'x':'o'})`);
-  if(!T.b1)for(const s of L.boards)smalls[s].classList.add('nx');
-  $('hov').textContent=T.b1?`(${a},${b},${d}) wins the game`:`(${a},${b},${d}) sends ${NAME[T.turn]} to ${L.t[0]===null&&L.t[1]===null?'any open board':fmtT(L.t)}`+(L.why.length?' after relaxing':'');
-});
-board.addEventListener('pointerleave',()=>{for(const s of smalls)s.classList.remove('nx');$('hov').textContent=''});
-board.addEventListener('keydown',e=>{
-  const c=e.target.closest('.c');if(!c)return;
-  const m=+c.dataset.m;const i=m/81|0,j=(m/9|0)%9,k=m%9;
-  // global 27x27 coordinates
-  let x=(i%3)*9+(j%3)*3+k%3,y=((i/3)|0)*9+((j/3)|0)*3+((k/3)|0);
-  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
-  if(!d)return;e.preventDefault();
-  x=Math.max(0,Math.min(26,x+d[0]));y=Math.max(0,Math.min(26,y+d[1]));
-  const ni=((y/9)|0)*3+((x/9)|0),nj=(((y%9)/3)|0)*3+(((x%9)/3)|0),nk=(y%3)*3+x%3;
-  cells[ni*81+nj*9+nk].focus();
-});
-$('newb').onclick=$('ovn').onclick=()=>{clearTimeout(aiTimer);S=fresh();sample=false;render();queueAI()};
-$('undob').onclick=()=>{
-  clearTimeout(aiTimer);const mv=S.moves.slice(0,-1);
-  if(mode==='ai'&&mv.length&&mv.length%2===1)mv.pop();
-  load(mv);sample=false;render();
-};
-$('mode2p').onclick=()=>setMode('2p');
-$('modeai').onclick=()=>setMode('ai');
+    <aside class="side">
+      <div class="controls">
+        <button class="button" id="new-game" type="button">New game</button>
+        <button class="button" id="undo" type="button">Undo</button>
+      </div>
 
-const ix=(a,b,c)=>(a-1)*81+(b-1)*9+(c-1);
-const OPENING=[[5,5,5],[5,5,1],[5,1,5],[1,5,9],[5,9,5],[9,5,5],[5,5,9],[5,9,1]].map(t=>ix(...t));
-function start(data){
-  if(!(data&&Array.isArray(data.moves))){try{data=JSON.parse(localStorage.getItem('rttt'))}catch(e){data=null}}
-  if(data&&Array.isArray(data.moves)){load(data.moves);mode=data.mode==='ai'?'ai':'2p'}
-  else{load(OPENING);sample=true}
-  setMode(mode);
-}
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
-}
-</script>
+      <div class="segmented" role="group" aria-label="Opponent">
+        <button class="button" id="mode-two-players" type="button" aria-pressed="true">Two players</button>
+        <button class="button" id="mode-computer" type="button" aria-pressed="false">Computer plays O</button>
+      </div>
+
+      <div class="card tally">
+        <span class="head">Boards won</span><span class="head ink-x">X</span><span class="head ink-o">O</span>
+        <span>Small (of 81)</span><span data-count="small-x">0</span><span data-count="small-o">0</span>
+        <span>Middle (of 9)</span><span data-count="middle-x">0</span><span data-count="middle-o">0</span>
+        <span>Moves</span><span data-count="moves-x">0</span><span data-count="moves-o">0</span>
+      </div>
+
+      <div class="card rules">
+        <h2>Rules</h2>
+        <p>Cells are numbered 1–9, left to right, top to bottom, at every level. A move (a₁,a₂,a₃) picks middle board a₁, small board a₂ inside it, and cell a₃ inside that.</p>
+        <p><b>Shift rule.</b> Your move (a₁,a₂,a₃) sends the opponent to small board (a₂,a₃): their move must be (a₂,a₃,·).</p>
+        <p><b>Closure fallback.</b> A board is closed once won or full. If middle board a₂ is closed, a₂ is relaxed: play in any open board (·,a₃). If only small board (a₂,a₃) is closed, a₃ is relaxed: play anywhere in (a₂,·). If nothing matches, play anywhere.</p>
+        <p>Three in a row wins a small board; three small boards in a row win a middle board; three middle boards in a row win the game.</p>
+      </div>
+
+      <div class="card">
+        <h2>Moves</h2>
+        <ol class="move-log" id="move-log"></ol>
+        <p class="note" id="example-note" hidden>Example opening loaded. New game clears it.</p>
+      </div>
+    </aside>
+  </main>
 </body>
 </html>

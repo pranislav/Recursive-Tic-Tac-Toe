@@ -1,0 +1,11 @@
+{
+  "name": "recursive-tic-tac-toe",
+  "version": "1.0.0",
+  "description": "Three-level recursive tic-tac-toe in the browser",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8000"
+  }
+}
