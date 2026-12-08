@@ -1,7 +1,7 @@
 {
   "name": "recursive-tic-tac-toe",
   "version": "1.0.0",
-  "description": "Three-level recursive tic-tac-toe in the browser",
+  "description": "Recursive tic-tac-toe of depths 0 to 4 in the browser",
   "private": true,
   "type": "module",
   "scripts": {
