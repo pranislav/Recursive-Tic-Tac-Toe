@@ -1,5 +1,5 @@
 /** Controller: owns the game state and wires the views to user input. */
-import { Game, Player } from './rules.js';
+import { Game, MAX_DEPTH, Player } from './rules.js';
 import { chooseMove } from './ai.js';
 import { OverviewView, FocusView } from './view.js';
 import { Panel, describePreview } from './panel.js';
@@ -9,38 +9,72 @@ import { installMarkCursor } from './cursor.js';
 const Mode = Object.freeze({ TWO_PLAYERS: 'two-players', COMPUTER: 'computer' });
 const COMPUTER_PLAYER = Player.O;
 const COMPUTER_DELAY_MS = 420;
+const DEFAULT_DEPTH = 3;
 
-/** On phones the overview is a map for choosing the middle board shown large. */
-const phoneLayout = window.matchMedia('(max-width: 600px)');
+/**
+ * Below this cell size the overview becomes a map: tapping it picks the
+ * 81-cell board shown large in the enlarged view, where moves are made.
+ */
+const MIN_CELL_PX = 16;
 
-const overview = new OverviewView(document.getElementById('overview'));
-const focus = new FocusView(document.getElementById('focus'));
+const page = document.querySelector('.page');
+const overviewRoot = document.getElementById('overview');
+const focusRoot = document.getElementById('focus');
+const overview = new OverviewView(overviewRoot);
+const focus = new FocusView(focusRoot);
 const panel = new Panel();
 const modeButtons = {
   [Mode.TWO_PLAYERS]: document.getElementById('mode-two-players'),
   [Mode.COMPUTER]: document.getElementById('mode-computer'),
 };
+const depthButtons = [...document.querySelectorAll('[data-depth]')];
 
-let game = new Game();
+/** @type {Game} */
+let game = null;
 let mode = Mode.TWO_PLAYERS;
+let mapMode = false;
 let computerTimer = null;
 
 const isComputerTurn = () => mode === Mode.COMPUTER && game.turn === COMPUTER_PLAYER && !game.isOver;
 
+/**
+ * Whether cells of the full board would be too small to play on, judged
+ * from the window size (the layouts in style.css give the board about this
+ * much room).
+ */
+function wantsMapMode(depth) {
+  if (depth < 3) return false;
+  const width = window.innerWidth;
+  const gutters = 2 * Math.max(0.03 * width, 16);
+  const room = width > 860 ? Math.min(width - 340 - 32 - gutters, window.innerHeight - 110) : width - gutters;
+  return room / 3 ** depth < MIN_CELL_PX;
+}
+
+function updateLayout() {
+  const wanted = wantsMapMode(game.depth);
+  if (wanted === mapMode) return false;
+  mapMode = wanted;
+  page.classList.toggle('map-mode', mapMode);
+  return true;
+}
+
 function render({ followPlay = true } = {}) {
   const allowed = game.allowedBoards();
+  const legal = new Set(game.legalMoves());
   if (followPlay) focus.follow(allowed.boards, game.lastMove);
-  overview.render(game, allowed);
-  overview.setSelectedMiddle(phoneLayout.matches ? focus.middle : null);
-  focus.render(game, allowed);
-  panel.render(game, allowed, { computerThinking: isComputerTurn(), focusIndex: focus.middle });
+  overview.render(game, allowed, legal);
+  overview.setSelected(mapMode ? focus.index : null);
+  focus.render(game, allowed, legal);
+  panel.render(game, allowed, { computerThinking: isComputerTurn(), focusIndex: focus.index });
   for (const [value, button] of Object.entries(modeButtons)) button.setAttribute('aria-pressed', String(value === mode));
+  for (const button of depthButtons) button.setAttribute('aria-pressed', String(Number(button.dataset.depth) === game.depth));
 }
 
 /** Call after every change of game or mode. */
 function update() {
   render();
-  storage.save(game, mode);
+  storage.saveGame(game);
+  storage.saveSettings(game.depth, mode);
   scheduleComputer();
 }
 
@@ -53,10 +87,24 @@ function scheduleComputer() {
   }, COMPUTER_DELAY_MS);
 }
 
+/** Switches to `newGame`, rebuilding the boards if its depth differs. */
 function startGame(newGame) {
   clearTimeout(computerTimer);
+  const depthChanged = newGame.depth !== overview.depth;
   game = newGame;
+  if (depthChanged) {
+    overview.build(game.depth);
+    focus.build(game.depth);
+    panel.setDepth(game.depth);
+  }
+  updateLayout();
   update();
+}
+
+function setDepth(depth) {
+  if (depth === game.depth) return;
+  storage.saveGame(game);
+  startGame(storage.loadGame(depth) ?? new Game(depth));
 }
 
 function tryMove(move) {
@@ -69,7 +117,7 @@ function undo() {
   let moves = game.moves.slice(0, -1);
   // X moves first, so an odd count means it would be the computer's turn: undo its move too.
   if (mode === Mode.COMPUTER && moves.length % 2 === 1) moves = moves.slice(0, -1);
-  startGame(Game.fromMoves(3, moves));
+  startGame(Game.fromMoves(game.depth, moves));
 }
 
 function setMode(newMode) {
@@ -77,8 +125,8 @@ function setMode(newMode) {
   update();
 }
 
-function showMiddle(index) {
-  focus.middle = index;
+function showInFocus(index) {
+  focus.index = index;
   render({ followPlay: false });
 }
 
@@ -89,9 +137,16 @@ function previewMove(move) {
     return;
   }
   const next = game.clone().play(move);
-  if (next.isOver) overview.clearTargets();
-  else overview.showTargets(next.allowedBoards().boards, next.turn);
+  const targets = next.isOver ? [] : next.allowedBoards().boards;
+  overview.showTargets(targets, next.turn);
+  focus.showTargets(targets, next.turn);
   panel.showPreview(describePreview(move, next));
+}
+
+function clearPreview() {
+  overview.clearTargets();
+  focus.clearTargets();
+  panel.showPreview('');
 }
 
 const moveOf = (event) => {
@@ -99,28 +154,27 @@ const moveOf = (event) => {
   return cell ? Number(cell.dataset.move) : null;
 };
 
-const overviewRoot = document.getElementById('overview');
+/** Hover previews only make sense with a mouse; a tap would flash them. */
+function previewOnHover(root, enabled) {
+  root.addEventListener('pointerover', (event) => {
+    const move = moveOf(event);
+    if (move !== null && event.pointerType === 'mouse' && enabled()) previewMove(move);
+  });
+  root.addEventListener('pointerleave', clearPreview);
+  // Keyboard users get the same preview for the focused cell.
+  root.addEventListener('focusin', (event) => {
+    const move = moveOf(event);
+    if (move !== null && enabled()) previewMove(move);
+  });
+  root.addEventListener('focusout', clearPreview);
+}
+
 overviewRoot.addEventListener('click', (event) => {
   const move = moveOf(event);
   if (move === null) return;
-  if (phoneLayout.matches) showMiddle(Math.floor(move / 81));
+  if (mapMode) showInFocus(Math.floor(move / 81));
   else tryMove(move);
 });
-overviewRoot.addEventListener('pointerover', (event) => {
-  const move = moveOf(event);
-  if (move !== null && !phoneLayout.matches) previewMove(move);
-});
-function clearPreview() {
-  overview.clearTargets();
-  panel.showPreview('');
-}
-overviewRoot.addEventListener('pointerleave', clearPreview);
-// Keyboard users get the same preview for the focused cell.
-overviewRoot.addEventListener('focusin', (event) => {
-  const move = moveOf(event);
-  if (move !== null && !phoneLayout.matches) previewMove(move);
-});
-overviewRoot.addEventListener('focusout', clearPreview);
 overviewRoot.addEventListener('keydown', (event) => {
   const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
   const move = moveOf(event);
@@ -128,23 +182,25 @@ overviewRoot.addEventListener('keydown', (event) => {
   event.preventDefault();
   overview.focusNeighbour(move, ...step);
 });
+previewOnHover(overviewRoot, () => !mapMode);
 
-document.getElementById('focus').addEventListener('click', (event) => {
+focusRoot.addEventListener('click', (event) => {
   const move = moveOf(event);
   if (move !== null) tryMove(move);
 });
+previewOnHover(focusRoot, () => mapMode);
 
-document.getElementById('new-game').addEventListener('click', () => startGame(new Game()));
+document.getElementById('new-game').addEventListener('click', () => startGame(new Game(game.depth)));
 document.getElementById('undo').addEventListener('click', undo);
 for (const [value, button] of Object.entries(modeButtons)) button.addEventListener('click', () => setMode(value));
-phoneLayout.addEventListener('change', () => render({ followPlay: false }));
+for (const button of depthButtons) button.addEventListener('click', () => setDepth(Number(button.dataset.depth)));
+window.addEventListener('resize', () => {
+  if (updateLayout()) render({ followPlay: false });
+});
 
 installMarkCursor();
 
-const saved = storage.loadSaved();
-if (saved) {
-  mode = Object.values(Mode).includes(saved.mode) ? saved.mode : Mode.TWO_PLAYERS;
-  startGame(saved.game);
-} else {
-  startGame(new Game());
-}
+const settings = storage.loadSettings();
+mode = Object.values(Mode).includes(settings.mode) ? settings.mode : Mode.TWO_PLAYERS;
+const depth = Number.isInteger(settings.depth) && settings.depth >= 0 && settings.depth <= MAX_DEPTH ? settings.depth : DEFAULT_DEPTH;
+startGame(storage.loadGame(depth) ?? new Game(depth));

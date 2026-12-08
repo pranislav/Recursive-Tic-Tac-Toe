@@ -96,6 +96,31 @@ export function describePreview(move, next) {
   return `${label} sends ${NAME[next.turn]} ${where.startsWith('in ') ? `to ${where.slice(3)}` : where}`;
 }
 
+/** One-line summary of a depth, under the title. */
+export function subtitle(depth) {
+  if (depth === 0) return 'Depth 0: a single cell, the base case of the recursion.';
+  if (depth === 1) return 'Depth 1: classic tic-tac-toe.';
+  return `Depth ${depth}: ${(9 ** depth).toLocaleString('en')} cells. Move ${notation(1, depth)} sends your opponent to board ${notation(2, depth)}.`;
+}
+
+/** The rules for a depth, as paragraphs of [bold lead, text]. */
+export function rulesText(depth) {
+  const nesting = ['', 'A board of depth n is a 3×3 grid of boards of depth n−1, and a board of depth 0 is a single cell.'];
+  if (depth === 0) {
+    return [nesting, ['', 'So a game of depth 0 has one cell. X moves first, takes it and wins.']];
+  }
+  if (depth === 1) {
+    return [nesting, ['', 'Depth 1 is classic tic-tac-toe: play in any empty cell, three in a row wins.']];
+  }
+  return [
+    nesting,
+    ['', `Depth ${depth} has ${(9 ** depth).toLocaleString('en')} cells. They are numbered 1–9, left to right, top to bottom, at every level, so a move is written ${notation(1, depth)}.`],
+    ['Shift rule.', ` Your move ${notation(1, depth)} sends the opponent to the 3×3 board ${notation(2, depth)}.`],
+    ['Closure fallback.', ' A board is closed once won or full. If a board on the way to the target is closed, the coordinate naming it is relaxed: every open board in its place is a candidate, and the same rule is applied inside each candidate.'],
+    ['', 'Three in a row wins a board. Winning the whole board wins the game.'],
+  ];
+}
+
 /** Log tag for the fallback a move triggered for the reply. */
 function relaxedTag(allowed) {
   return allowed?.reason === Reason.RELAXED ? `${coordinateName(allowed.relaxedAt)} relaxed` : '';
@@ -113,7 +138,49 @@ export class Panel {
     this.undoButton = byId('undo');
     this.focusTitle = byId('focus-title');
     this.focusHint = byId('focus-hint');
-    this.counts = Object.fromEntries([...document.querySelectorAll('[data-count]')].map((el) => [el.dataset.count, el]));
+    this.subtitle = byId('subtitle');
+    this.rules = byId('rules-text');
+    this.tally = byId('tally');
+    this.counts = [];
+  }
+
+  /** Writes the parts of the panel that depend only on the depth. */
+  setDepth(depth) {
+    this.subtitle.textContent = subtitle(depth);
+    this.rules.replaceChildren(...rulesText(depth).map(([lead, text]) => {
+      const paragraph = document.createElement('p');
+      if (lead) {
+        const bold = document.createElement('b');
+        bold.textContent = lead;
+        paragraph.append(bold);
+      }
+      paragraph.append(text);
+      return paragraph;
+    }));
+    this.buildTally(depth);
+  }
+
+  /** One row per board size between the cells and the whole board, plus moves. */
+  buildTally(depth) {
+    const span = (text, className = '') => {
+      const element = document.createElement('span');
+      element.className = className;
+      element.textContent = text;
+      return element;
+    };
+    const cells = [span('Boards won', 'head'), span('X', 'head ink-x'), span('O', 'head ink-o')];
+    this.counts = [];
+    for (let height = 1; height < depth; height++) {
+      const level = depth - height;
+      const x = span('0');
+      const o = span('0');
+      cells.push(span(`${(9 ** height).toLocaleString('en')}-cell boards (of ${(9 ** level).toLocaleString('en')})`), x, o);
+      this.counts.push({ level, x, o });
+    }
+    this.movesX = span('0');
+    this.movesO = span('0');
+    cells.push(span('Moves'), this.movesX, this.movesO);
+    this.tally.replaceChildren(...cells);
   }
 
   /**
@@ -149,12 +216,12 @@ export class Panel {
 
   renderCounts(game) {
     const count = (statuses, player) => statuses.filter((s) => s === player).length;
-    this.counts['small-x'].textContent = count(game.status[2], Status.X);
-    this.counts['small-o'].textContent = count(game.status[2], Status.O);
-    this.counts['middle-x'].textContent = count(game.status[1], Status.X);
-    this.counts['middle-o'].textContent = count(game.status[1], Status.O);
-    this.counts['moves-x'].textContent = Math.ceil(game.moves.length / 2);
-    this.counts['moves-o'].textContent = Math.floor(game.moves.length / 2);
+    for (const { level, x, o } of this.counts) {
+      x.textContent = count(game.status[level], Status.X);
+      o.textContent = count(game.status[level], Status.O);
+    }
+    this.movesX.textContent = Math.ceil(game.moves.length / 2);
+    this.movesO.textContent = Math.floor(game.moves.length / 2);
   }
 
   /** Newest first; each row notes the fallback the move triggered for the reply. */

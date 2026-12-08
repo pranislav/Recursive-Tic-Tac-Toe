@@ -1,23 +1,54 @@
-/** Keeps the current game in localStorage, which may be unavailable. */
+/**
+ * Keeps one game per depth plus the chosen depth and opponent in
+ * localStorage, which may be unavailable.
+ */
 import { Game } from './rules.js';
 
-const KEY = 'recursive-tic-tac-toe';
+const PREFIX = 'recursive-tic-tac-toe';
+const SETTINGS_KEY = `${PREFIX}:settings`;
+const gameKey = (depth) => `${PREFIX}:depth-${depth}`;
+/** Before depths existed, the one depth-3 game and the opponent were kept here. */
+const LEGACY_KEY = PREFIX;
 
-/** @returns {{game: Game, mode: string} | null} null if nothing valid is saved */
-export function loadSaved() {
+function read(key) {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY));
-    if (!data || !Array.isArray(data.moves)) return null;
-    return { game: Game.fromMoves(3, data.moves), mode: data.mode };
+    return JSON.parse(localStorage.getItem(key));
   } catch {
-    return null; // storage blocked, bad JSON or an illegal move list
+    return null;
   }
 }
 
-export function save(game, mode) {
+function write(key, value) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ moves: game.moves, mode }));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Storage is a convenience; the game works without it.
   }
+}
+
+/** @returns {{depth?: number, mode?: string}} */
+export function loadSettings() {
+  const settings = read(SETTINGS_KEY);
+  if (settings) return settings;
+  const legacy = read(LEGACY_KEY);
+  return legacy ? { depth: 3, mode: legacy.mode } : {};
+}
+
+export function saveSettings(depth, mode) {
+  write(SETTINGS_KEY, { depth, mode });
+}
+
+/** The saved game of `depth`, or null if there is none or it is invalid. */
+export function loadGame(depth) {
+  const moves = read(gameKey(depth)) ?? (depth === 3 ? read(LEGACY_KEY)?.moves : null);
+  if (!Array.isArray(moves)) return null;
+  try {
+    return Game.fromMoves(depth, moves);
+  } catch {
+    return null; // an illegal move list
+  }
+}
+
+export function saveGame(game) {
+  write(gameKey(game.depth), game.moves);
 }

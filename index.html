@@ -14,7 +14,7 @@
   <main class="page">
     <header class="page-header">
       <h1>Recursive tic-tac-toe</h1>
-      <p class="subtitle">Three levels deep. Move (a₁,a₂,a₃) sends your opponent to board (a₂,a₃).</p>
+      <p class="subtitle" id="subtitle"></p>
     </header>
 
     <section class="board-area" aria-label="Game board">
@@ -33,15 +33,26 @@
       <p class="preview" id="preview"></p>
     </section>
 
-    <section class="focus-panel" aria-label="Enlarged middle board">
+    <section class="focus-panel" aria-label="Enlarged board">
       <div class="focus-header">
         <span class="focus-title" id="focus-title"></span>
         <span class="focus-hint" id="focus-hint"></span>
       </div>
-      <div class="middle focus grid3" id="focus"></div>
+      <div class="focus board grid3 h2" id="focus"></div>
     </section>
 
     <aside class="side">
+      <div class="depth-picker">
+        <span class="depth-label" id="depth-label">Depth</span>
+        <div class="segmented" role="group" aria-labelledby="depth-label">
+          <button class="button" type="button" data-depth="0" aria-pressed="false">0</button>
+          <button class="button" type="button" data-depth="1" aria-pressed="false">1</button>
+          <button class="button" type="button" data-depth="2" aria-pressed="false">2</button>
+          <button class="button" type="button" data-depth="3" aria-pressed="true">3</button>
+          <button class="button" type="button" data-depth="4" aria-pressed="false">4</button>
+        </div>
+      </div>
+
       <div class="controls">
         <button class="button" id="new-game" type="button">New game</button>
         <button class="button" id="undo" type="button">Undo</button>
@@ -52,19 +63,11 @@
         <button class="button" id="mode-computer" type="button" aria-pressed="false">Computer plays O</button>
       </div>
 
-      <div class="card tally">
-        <span class="head">Boards won</span><span class="head ink-x">X</span><span class="head ink-o">O</span>
-        <span>Small (of 81)</span><span data-count="small-x">0</span><span data-count="small-o">0</span>
-        <span>Middle (of 9)</span><span data-count="middle-x">0</span><span data-count="middle-o">0</span>
-        <span>Moves</span><span data-count="moves-x">0</span><span data-count="moves-o">0</span>
-      </div>
+      <div class="card tally" id="tally"></div>
 
       <div class="card rules">
         <h2>Rules</h2>
-        <p>Cells are numbered 1–9, left to right, top to bottom, at every level. A move (a₁,a₂,a₃) picks middle board a₁, small board a₂ inside it, and cell a₃ inside that.</p>
-        <p><b>Shift rule.</b> Your move (a₁,a₂,a₃) sends the opponent to small board (a₂,a₃): their move must be (a₂,a₃,·).</p>
-        <p><b>Closure fallback.</b> A board is closed once won or full. If small board (a₂,a₃) is closed, a₃ is relaxed: play anywhere in middle board a₂. If middle board a₂ is closed, a₂ is relaxed: play in board (m,a₃) of any middle board m, and where (m,a₃) is closed, anywhere in m.</p>
-        <p>Three in a row wins a small board; three small boards in a row win a middle board; three middle boards in a row win the game.</p>
+        <div id="rules-text"></div>
       </div>
 
       <div class="card">
