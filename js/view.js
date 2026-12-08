@@ -2,7 +2,11 @@
  * DOM rendering of the boards. Views hold references to their elements
  * instead of looking them up by generated ids, and never change game state.
  */
-import { Player, Status, formatMove, joinMove, middleBoardOf, smallBoardOf } from './rules.js';
+import { Player, Status, formatMove, joinIndex } from './rules.js';
+
+const DEPTH = 3;
+const smallBoardOf = (move) => Math.floor(move / 9);
+const middleBoardOf = (smallBoard) => Math.floor(smallBoard / 9);
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SYMBOL = { [Player.X]: 'x', [Player.O]: 'o' };
@@ -54,7 +58,7 @@ function renderBoardStatus(element, status) {
 function renderCell(cell, move, game, activeBoards) {
   if (cell.dataset.move !== String(move)) {
     cell.dataset.move = move;
-    cell.setAttribute('aria-label', formatMove(move));
+    cell.setAttribute('aria-label', formatMove(move, DEPTH));
   }
   const value = game.cells[move];
   if (cell.dataset.value !== String(value)) {
@@ -87,7 +91,7 @@ export class OverviewView {
       const middle = createElement('div', 'middle grid3');
       for (let s = 0; s < 9; s++) {
         const { board, cells } = createSmallBoard();
-        cells.forEach((cell, c) => { this.cells[joinMove(m, s, c)] = cell; });
+        cells.forEach((cell, c) => { this.cells[joinIndex([m, s, c])] = cell; });
         this.smalls.push(board);
         middle.append(board);
       }
@@ -102,10 +106,10 @@ export class OverviewView {
     const active = new Set(allowed.boards);
     this.cells.forEach((cell, move) => renderCell(cell, move, game, active));
     this.smalls.forEach((board, i) => {
-      renderBoardStatus(board, game.small[i]);
+      renderBoardStatus(board, game.status[2][i]);
       board.classList.toggle('is-active', active.has(i));
     });
-    this.middles.forEach((middle, i) => renderBoardStatus(middle, game.middle[i]));
+    this.middles.forEach((middle, i) => renderBoardStatus(middle, game.status[1][i]));
     renderBoardStatus(this.root, game.result);
     this.root.classList.toggle('turn-o', game.turn === Player.O);
     this.clearTargets();
@@ -166,10 +170,10 @@ export class FocusView {
     this.cells.forEach((cell, i) => renderCell(cell, this.middle * 81 + i, game, active));
     this.smalls.forEach((board, s) => {
       const index = this.middle * 9 + s;
-      renderBoardStatus(board, game.small[index]);
+      renderBoardStatus(board, game.status[2][index]);
       board.classList.toggle('is-active', active.has(index));
     });
-    renderBoardStatus(this.root, game.middle[this.middle]);
+    renderBoardStatus(this.root, game.status[1][this.middle]);
     this.root.classList.toggle('turn-o', game.turn === Player.O);
   }
 }
@@ -188,5 +192,5 @@ export function toGrid(move) {
 export function fromGrid(x, y) {
   const level = (v, size) => Math.floor((v % (size * 3)) / size);
   const index = (size) => level(y, size) * 3 + level(x, size);
-  return joinMove(index(9), index(3), index(1));
+  return joinIndex([index(9), index(3), index(1)]);
 }

@@ -1,5 +1,5 @@
 /** Controller: owns the game state and wires the views to user input. */
-import { Game, Player, smallBoardOf, middleBoardOf } from './rules.js';
+import { Game, Player } from './rules.js';
 import { chooseMove } from './ai.js';
 import { OverviewView, FocusView } from './view.js';
 import { Panel, describePreview } from './panel.js';
@@ -33,7 +33,7 @@ function render({ followPlay = true } = {}) {
   overview.render(game, allowed);
   overview.setSelectedMiddle(phoneLayout.matches ? focus.middle : null);
   focus.render(game, allowed);
-  panel.render(game, allowed, { computerThinking: isComputerTurn(), focusMiddle: focus.middle });
+  panel.render(game, allowed, { computerThinking: isComputerTurn(), focusIndex: focus.middle });
   for (const [value, button] of Object.entries(modeButtons)) button.setAttribute('aria-pressed', String(value === mode));
 }
 
@@ -69,7 +69,7 @@ function undo() {
   let moves = game.moves.slice(0, -1);
   // X moves first, so an odd count means it would be the computer's turn: undo its move too.
   if (mode === Mode.COMPUTER && moves.length % 2 === 1) moves = moves.slice(0, -1);
-  startGame(Game.fromMoves(moves));
+  startGame(Game.fromMoves(3, moves));
 }
 
 function setMode(newMode) {
@@ -103,7 +103,7 @@ const overviewRoot = document.getElementById('overview');
 overviewRoot.addEventListener('click', (event) => {
   const move = moveOf(event);
   if (move === null) return;
-  if (phoneLayout.matches) showMiddle(middleBoardOf(smallBoardOf(move)));
+  if (phoneLayout.matches) showMiddle(Math.floor(move / 81));
   else tryMove(move);
 });
 overviewRoot.addEventListener('pointerover', (event) => {

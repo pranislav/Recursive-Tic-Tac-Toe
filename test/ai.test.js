@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, Player, Status, parseMove } from '../js/rules.js';
+import { Game, MAX_DEPTH, Player, Status, parseMove } from '../js/rules.js';
 import { chooseMove } from '../js/ai.js';
 
 const noNoise = () => 0;
 
-/** X to move in small board (1,1), after O's move (9,1,1). */
+/** Depth 3, X to move in small board (1,1), after O's move (9,1,1). */
 function xToMoveInFirstBoard({ x = [], o = [] }) {
-  const game = new Game();
+  const game = new Game(3);
   for (const m of x) game.cells[m] = Status.X;
   for (const m of o) game.cells[m] = Status.O;
   const last = parseMove(9, 1, 1);
@@ -33,11 +33,16 @@ test('does not send the opponent to a board they can win', () => {
   assert.notEqual(chooseMove(game, noNoise), parseMove(1, 1, 5));
 });
 
-test('always plays a legal move until the game ends', () => {
+test('wins and blocks in classic tic-tac-toe', () => {
+  assert.equal(chooseMove(Game.fromMoves(1, [0, 4, 1, 8]), noNoise), 2, 'X completes the top row');
+  assert.equal(chooseMove(Game.fromMoves(1, [0, 4, 1]), noNoise), 2, 'O blocks the top row');
+});
+
+test('always plays a legal move until the game ends, at every depth', () => {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let g = 0; g < 5; g++) {
-    const game = new Game();
+  for (let depth = 0; depth < MAX_DEPTH; depth++) {
+    const game = new Game(depth);
     while (!game.isOver) {
       const move = chooseMove(game, random);
       assert.ok(game.isLegal(move));
@@ -46,8 +51,16 @@ test('always plays a legal move until the game ends', () => {
   }
 });
 
+test('stays quick on a free move at depth 4', () => {
+  const game = new Game(MAX_DEPTH);
+  const start = performance.now();
+  const move = chooseMove(game, noNoise);
+  assert.ok(game.isLegal(move));
+  assert.ok(performance.now() - start < 2000, 'chooses among 6561 moves within 2 s');
+});
+
 test('returns null when there is no move', () => {
-  const game = new Game();
-  game.result = Status.DRAW;
+  const game = new Game(3);
+  game.status[0][0] = Status.DRAW;
   assert.equal(chooseMove(game), null);
 });
