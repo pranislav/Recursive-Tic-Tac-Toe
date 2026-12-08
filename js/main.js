@@ -5,8 +5,12 @@ import { OverviewView, FocusView } from './view.js';
 import { Panel, describePreview } from './panel.js';
 import * as storage from './storage.js';
 import { installMarkCursor } from './cursor.js';
+import { Zoom } from './zoom.js';
 
 const Mode = Object.freeze({ TWO_PLAYERS: 'two-players', COMPUTER: 'computer' });
+/** At depth 4: map plus enlarged board, or the full board alone with zoom (and full screen). */
+const View = Object.freeze({ SPLIT: 'split', FULL: 'full' });
+const ZOOM_DEPTH = 4;
 const COMPUTER_PLAYER = Player.O;
 const COMPUTER_DELAY_MS = 420;
 const DEFAULT_DEPTH = 3;
@@ -18,20 +22,25 @@ const DEFAULT_DEPTH = 3;
 const MIN_CELL_PX = 16;
 
 const page = document.querySelector('.page');
+const boardArea = document.getElementById('board-area');
 const overviewRoot = document.getElementById('overview');
 const focusRoot = document.getElementById('focus');
 const overview = new OverviewView(overviewRoot);
 const focus = new FocusView(focusRoot);
 const panel = new Panel();
+const zoom = new Zoom(document.getElementById('viewport'), overviewRoot);
 const modeButtons = {
   [Mode.TWO_PLAYERS]: document.getElementById('mode-two-players'),
   [Mode.COMPUTER]: document.getElementById('mode-computer'),
 };
 const depthButtons = [...document.querySelectorAll('[data-depth]')];
+const viewButtons = [...document.querySelectorAll('[data-view]')];
+const viewPicker = document.getElementById('view-picker');
 
 /** @type {Game} */
 let game = null;
 let mode = Mode.TWO_PLAYERS;
+let view = View.SPLIT;
 let mapMode = false;
 let computerTimer = null;
 
@@ -43,19 +52,35 @@ const isComputerTurn = () => mode === Mode.COMPUTER && game.turn === COMPUTER_PL
  * much room).
  */
 function wantsMapMode(depth) {
-  if (depth < 3) return false;
+  if (depth < 3 || usesZoom(depth)) return false;
   const width = window.innerWidth;
   const gutters = 2 * Math.max(0.03 * width, 16);
   const room = width > 860 ? Math.min(width - 340 - 32 - gutters, window.innerHeight - 110) : width - gutters;
   return room / 3 ** depth < MIN_CELL_PX;
 }
 
+const usesZoom = (depth) => depth === ZOOM_DEPTH && view === View.FULL;
+
+/** Picks map mode and zoom for the depth, view and window; returns whether anything changed. */
 function updateLayout() {
-  const wanted = wantsMapMode(game.depth);
-  if (wanted === mapMode) return false;
-  mapMode = wanted;
+  const wantsMap = wantsMapMode(game.depth);
+  const wantsZoom = usesZoom(game.depth);
+  if (wantsMap === mapMode && wantsZoom === zoom.enabled) return false;
+  mapMode = wantsMap;
   page.classList.toggle('map-mode', mapMode);
+  zoom.setEnabled(wantsZoom, 3 ** game.depth);
   return true;
+}
+
+function enterFullscreen() {
+  if (document.fullscreenElement || !boardArea.requestFullscreen) return;
+  boardArea.requestFullscreen().catch(() => {
+    // Refused (for example inside a sandboxed frame): the full board still works in the page.
+  });
+}
+
+function exitFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
 function render({ followPlay = true } = {}) {
@@ -68,13 +93,19 @@ function render({ followPlay = true } = {}) {
   panel.render(game, allowed, { computerThinking: isComputerTurn(), focusIndex: focus.index });
   for (const [value, button] of Object.entries(modeButtons)) button.setAttribute('aria-pressed', String(value === mode));
   for (const button of depthButtons) button.setAttribute('aria-pressed', String(Number(button.dataset.depth) === game.depth));
+  for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  viewPicker.hidden = game.depth !== ZOOM_DEPTH;
+}
+
+function saveSettings() {
+  storage.saveSettings({ depth: game.depth, mode, view });
 }
 
 /** Call after every change of game or mode. */
 function update() {
   render();
   storage.saveGame(game);
-  storage.saveSettings(game.depth, mode);
+  saveSettings();
   scheduleComputer();
 }
 
@@ -93,6 +124,7 @@ function startGame(newGame) {
   const depthChanged = newGame.depth !== overview.depth;
   game = newGame;
   if (depthChanged) {
+    if (game.depth !== ZOOM_DEPTH) exitFullscreen();
     overview.build(game.depth);
     focus.build(game.depth);
     panel.setDepth(game.depth);
@@ -118,6 +150,16 @@ function undo() {
   // X moves first, so an odd count means it would be the computer's turn: undo its move too.
   if (mode === Mode.COMPUTER && moves.length % 2 === 1) moves = moves.slice(0, -1);
   startGame(Game.fromMoves(game.depth, moves));
+}
+
+/** Choosing the full board (again) also enters full screen; this runs in the click, as browsers require. */
+function setView(newView) {
+  view = newView;
+  if (view === View.FULL) enterFullscreen();
+  else exitFullscreen();
+  updateLayout();
+  render({ followPlay: false });
+  saveSettings();
 }
 
 function setMode(newMode) {
@@ -194,7 +236,12 @@ document.getElementById('new-game').addEventListener('click', () => startGame(ne
 document.getElementById('undo').addEventListener('click', undo);
 for (const [value, button] of Object.entries(modeButtons)) button.addEventListener('click', () => setMode(value));
 for (const button of depthButtons) button.addEventListener('click', () => setDepth(Number(button.dataset.depth)));
+for (const button of viewButtons) button.addEventListener('click', () => setView(button.dataset.view));
+document.getElementById('hud-undo').addEventListener('click', undo);
+document.getElementById('hud-exit').addEventListener('click', exitFullscreen);
 window.addEventListener('resize', () => {
+  // The board's size changed, so a zoom no longer lines up.
+  zoom.reset();
   if (updateLayout()) render({ followPlay: false });
 });
 
@@ -202,5 +249,6 @@ installMarkCursor();
 
 const settings = storage.loadSettings();
 mode = Object.values(Mode).includes(settings.mode) ? settings.mode : Mode.TWO_PLAYERS;
+view = Object.values(View).includes(settings.view) ? settings.view : View.SPLIT;
 const depth = Number.isInteger(settings.depth) && settings.depth >= 0 && settings.depth <= MAX_DEPTH ? settings.depth : DEFAULT_DEPTH;
 startGame(storage.loadGame(depth) ?? new Game(depth));

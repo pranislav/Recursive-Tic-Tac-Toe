@@ -17,8 +17,19 @@
       <p class="subtitle" id="subtitle"></p>
     </header>
 
-    <section class="board-area" aria-label="Game board">
-      <div class="overview grid3" id="overview"></div>
+    <section class="board-area" id="board-area" aria-label="Game board">
+      <div class="viewport" id="viewport">
+        <div class="overview grid3" id="overview"></div>
+      </div>
+      <p class="zoom-hint">Scroll over the board to zoom, drag to move around.</p>
+      <div class="hud card" aria-live="polite">
+        <span class="hud-turn" id="hud-turn"></span>
+        <span class="hud-hint">Scroll to zoom, drag to move.</span>
+        <div class="controls">
+          <button class="button" id="hud-undo" type="button">Undo</button>
+          <button class="button" id="hud-exit" type="button">Exit full screen</button>
+        </div>
+      </div>
     </section>
 
     <section class="card turn-card" aria-live="polite">
@@ -50,6 +61,14 @@
           <button class="button" type="button" data-depth="2" aria-pressed="false">2</button>
           <button class="button" type="button" data-depth="3" aria-pressed="true">3</button>
           <button class="button" type="button" data-depth="4" aria-pressed="false">4</button>
+        </div>
+      </div>
+
+      <div class="depth-picker" id="view-picker" hidden>
+        <span class="depth-label" id="view-label">View</span>
+        <div class="segmented" role="group" aria-labelledby="view-label">
+          <button class="button" type="button" data-view="split" aria-pressed="true">Split</button>
+          <button class="button" type="button" data-view="full" aria-pressed="false">Full board</button>
         </div>
       </div>
 

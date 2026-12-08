@@ -26,7 +26,7 @@ function write(key, value) {
   }
 }
 
-/** @returns {{depth?: number, mode?: string}} */
+/** @returns {{depth?: number, mode?: string, view?: string}} */
 export function loadSettings() {
   const settings = read(SETTINGS_KEY);
   if (settings) return settings;
@@ -34,8 +34,8 @@ export function loadSettings() {
   return legacy ? { depth: 3, mode: legacy.mode } : {};
 }
 
-export function saveSettings(depth, mode) {
-  write(SETTINGS_KEY, { depth, mode });
+export function saveSettings(settings) {
+  write(SETTINGS_KEY, settings);
 }
 
 /** The saved game of `depth`, or null if there is none or it is invalid. */

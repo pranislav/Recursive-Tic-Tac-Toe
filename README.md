@@ -29,7 +29,7 @@ Play online at https://pranislav.github.io/tic-tac-toe/
 - Two players on one device, or against a simple computer player (O).
 - The boards you can play in are highlighted. Hovering over a cell shows where that move would send your opponent.
 - Undo, a move list that marks each fallback, and counts of boards won at every level. Games are saved in the browser.
-- When cells would be too small to tap (depth 4, or depth 3 on phones), the full board becomes a map: pick a board on it and play on the enlarged view.
+- When cells would be too small to tap (depth 4, or depth 3 on phones), the full board becomes a map: pick a board on it and play on the enlarged view. At depth 4 you can instead choose the full board: it opens in full screen, the mouse wheel zooms around the pointer, dragging moves around, and on touch screens you pinch to zoom.
 
 ## Code
 
@@ -41,6 +41,7 @@ Play online at https://pranislav.github.io/tic-tac-toe/
 | `js/panel.js` | Side panel text: turn, explanation of the fallback, tally, move log. |
 | `js/storage.js` | Saves one game per depth and the settings in `localStorage`. |
 | `js/main.js` | Controller: owns the game state, picks the layout, and connects input to the views. |
+| `js/zoom.js` | Zoom and pan for the full board: wheel, drag and pinch. |
 | `js/cursor.js` | Shows the mark to be placed as the mouse cursor. |
 | `css/style.css` | Styles, including the map layout and phones. |
 | `test/` | Tests for the rules, the computer player, the panel text and the board geometry. |

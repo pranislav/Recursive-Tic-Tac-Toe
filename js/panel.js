@@ -138,6 +138,7 @@ export class Panel {
     this.undoButton = byId('undo');
     this.focusTitle = byId('focus-title');
     this.focusHint = byId('focus-hint');
+    this.hudTurn = byId('hud-turn');
     this.subtitle = byId('subtitle');
     this.rules = byId('rules-text');
     this.tally = byId('tally');
@@ -212,6 +213,7 @@ export class Panel {
       this.turnWhere.textContent = describeWhere(game, allowed);
     }
     this.explanation.textContent = explainAllowed(game, allowed);
+    this.hudTurn.textContent = game.isOver ? this.turnName.textContent : `${this.turnName.textContent}, ${this.turnWhere.textContent}`;
   }
 
   renderCounts(game) {
