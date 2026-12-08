@@ -93,7 +93,6 @@ export class Panel {
     this.explanation = byId('explanation');
     this.preview = byId('preview');
     this.log = byId('move-log');
-    this.exampleNote = byId('example-note');
     this.undoButton = byId('undo');
     this.focusTitle = byId('focus-title');
     this.focusHint = byId('focus-hint');
@@ -103,14 +102,13 @@ export class Panel {
   /**
    * @param {Game} game
    * @param {ReturnType<Game['allowedBoards']>} allowed
-   * @param {{computerThinking: boolean, isExample: boolean, focusMiddle: number}} state
+   * @param {{computerThinking: boolean, focusMiddle: number}} state
    */
-  render(game, allowed, { computerThinking, isExample, focusMiddle }) {
+  render(game, allowed, { computerThinking, focusMiddle }) {
     this.renderTurn(game, allowed, computerThinking);
     this.renderCounts(game);
     this.renderLog(game);
     this.renderFocusHeader(game, allowed, focusMiddle);
-    this.exampleNote.hidden = !isExample;
     this.undoButton.disabled = game.moves.length === 0;
     this.showPreview('');
   }

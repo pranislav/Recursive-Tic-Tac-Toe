@@ -1,5 +1,5 @@
 /** Controller: owns the game state and wires the views to user input. */
-import { Game, Player, parseMove, smallBoardOf, middleBoardOf } from './rules.js';
+import { Game, Player, smallBoardOf, middleBoardOf } from './rules.js';
 import { chooseMove } from './ai.js';
 import { OverviewView, FocusView } from './view.js';
 import { Panel, describePreview } from './panel.js';
@@ -9,10 +9,6 @@ import { installMarkCursor } from './cursor.js';
 const Mode = Object.freeze({ TWO_PLAYERS: 'two-players', COMPUTER: 'computer' });
 const COMPUTER_PLAYER = Player.O;
 const COMPUTER_DELAY_MS = 420;
-const EXAMPLE_OPENING = [
-  [5, 5, 5], [5, 5, 1], [5, 1, 5], [1, 5, 9],
-  [5, 9, 5], [9, 5, 5], [5, 5, 9], [5, 9, 1],
-].map((coords) => parseMove(...coords));
 
 /** On phones the overview is a map for choosing the middle board shown large. */
 const phoneLayout = window.matchMedia('(max-width: 600px)');
@@ -27,7 +23,6 @@ const modeButtons = {
 
 let game = new Game();
 let mode = Mode.TWO_PLAYERS;
-let isExample = false;
 let computerTimer = null;
 
 const isComputerTurn = () => mode === Mode.COMPUTER && game.turn === COMPUTER_PLAYER && !game.isOver;
@@ -38,7 +33,7 @@ function render({ followPlay = true } = {}) {
   overview.render(game, allowed);
   overview.setSelectedMiddle(phoneLayout.matches ? focus.middle : null);
   focus.render(game, allowed);
-  panel.render(game, allowed, { computerThinking: isComputerTurn(), isExample, focusMiddle: focus.middle });
+  panel.render(game, allowed, { computerThinking: isComputerTurn(), focusMiddle: focus.middle });
   for (const [value, button] of Object.entries(modeButtons)) button.setAttribute('aria-pressed', String(value === mode));
 }
 
@@ -58,17 +53,15 @@ function scheduleComputer() {
   }, COMPUTER_DELAY_MS);
 }
 
-function startGame(newGame, example = false) {
+function startGame(newGame) {
   clearTimeout(computerTimer);
   game = newGame;
-  isExample = example;
   update();
 }
 
 function tryMove(move) {
   if (isComputerTurn() || !game.isLegal(move)) return;
   game.play(move);
-  isExample = false;
   update();
 }
 
@@ -153,5 +146,5 @@ if (saved) {
   mode = Object.values(Mode).includes(saved.mode) ? saved.mode : Mode.TWO_PLAYERS;
   startGame(saved.game);
 } else {
-  startGame(Game.fromMoves(EXAMPLE_OPENING), true);
+  startGame(new Game());
 }

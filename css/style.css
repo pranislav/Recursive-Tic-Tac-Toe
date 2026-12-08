@@ -326,7 +326,6 @@ h2 {
 .move-log i { width: 2.4em; flex: none; color: var(--soft); font-style: normal; text-align: right; }
 .move-log em { margin-left: auto; color: var(--soft); font-style: normal; white-space: nowrap; }
 
-.note { margin: 6px 0 0; color: var(--soft); font-size: 13px; }
 
 /* ---------- Enlarged middle board (phones) ---------- */
 
