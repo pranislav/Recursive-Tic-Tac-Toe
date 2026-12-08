@@ -7,7 +7,7 @@
  * the cells (h1 boards hold cells). Boards whose children are cells also
  * get `leaf`. The root of the overview is the whole board.
  */
-import { Player, Status, formatMove, joinIndex, splitIndex } from './rules.js';
+import { Player, Status, formatMove } from './rules.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SYMBOL = { [Player.X]: 'x', [Player.O]: 'o' };
@@ -68,9 +68,15 @@ function renderCell(cell, move, game, legal) {
   }
   // The newest mark carries is-last; its ink-in animation runs once when it appears.
   cell.classList.toggle('is-last', move === game.lastMove);
-  const playable = legal.has(move);
-  cell.classList.toggle('is-playable', playable);
-  cell.tabIndex = playable ? 0 : -1;
+  cell.classList.toggle('is-playable', legal.has(move));
+}
+
+/**
+ * Makes the cell of `move` the board's only tab stop (a roving tab index), so
+ * Tab enters the board at the keyboard cursor and the arrows move within it.
+ */
+function setTabStop(cells, offset, move) {
+  cells.forEach((cell, i) => { cell.tabIndex = i + offset === move ? 0 : -1; });
 }
 
 /**
@@ -153,12 +159,14 @@ export class OverviewView {
     this.boards[this.depth - 2].forEach((board, i) => board.classList.toggle('is-selected', i === index));
   }
 
-  /** Moves keyboard focus one cell in a grid direction. */
-  focusNeighbour(move, dx, dy) {
-    const side = 3 ** this.depth;
-    const { x, y } = toGrid(move, this.depth);
-    const clamp = (v) => Math.max(0, Math.min(side - 1, v));
-    this.cells[fromGrid(clamp(x + dx), clamp(y + dy), this.depth)].focus();
+  /** The cell element of `move`. */
+  cellOf(move) {
+    return this.cells[move];
+  }
+
+  /** Makes `move` the tab stop; null leaves the board out of the tab order. */
+  setTabStop(move) {
+    setTabStop(this.cells, 0, move);
   }
 }
 
@@ -221,24 +229,14 @@ export class FocusView {
   clearTargets() {
     for (const leaf of this.leaves) leaf.classList.remove('is-target');
   }
-}
 
-/** Column and row of a move on the 3^depth by 3^depth grid of cells. */
-export function toGrid(move, depth) {
-  let x = 0;
-  let y = 0;
-  for (const digit of splitIndex(move, depth)) {
-    x = x * 3 + (digit % 3);
-    y = y * 3 + Math.floor(digit / 3);
+  /** The cell element of `move`, or null if it is not on the board shown. */
+  cellOf(move) {
+    return Math.floor(move / 81) === this.index ? this.cells[move % 81] : null;
   }
-  return { x, y };
-}
 
-export function fromGrid(x, y, depth) {
-  const digits = [];
-  for (let i = depth - 1; i >= 0; i--) {
-    const scale = 3 ** i;
-    digits.push((Math.floor(y / scale) % 3) * 3 + (Math.floor(x / scale) % 3));
+  /** Makes `move` the tab stop if it is on the board shown; null leaves the board out of the tab order. */
+  setTabStop(move) {
+    setTabStop(this.cells, this.index * 81, move);
   }
-  return joinIndex(digits);
 }

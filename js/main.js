@@ -1,7 +1,8 @@
 /** Controller: owns the game state and wires the views to user input. */
-import { Game, MAX_DEPTH, Player } from './rules.js';
+import { Game, MAX_DEPTH, Player, joinIndex } from './rules.js';
 import { chooseMove } from './ai.js';
 import { OverviewView, FocusView } from './view.js';
+import { Direction, nearestCell, stepCell } from './grid.js';
 import { Panel, describePreview } from './panel.js';
 import * as storage from './storage.js';
 import { installMarkCursor } from './cursor.js';
@@ -20,6 +21,8 @@ const DEFAULT_DEPTH = 3;
  * 81-cell board shown large in the enlarged view, where moves are made.
  */
 const MIN_CELL_PX = 16;
+
+const ARROWS = { ArrowLeft: Direction.LEFT, ArrowRight: Direction.RIGHT, ArrowUp: Direction.UP, ArrowDown: Direction.DOWN };
 
 const page = document.querySelector('.page');
 const boardArea = document.getElementById('board-area');
@@ -43,6 +46,10 @@ let mode = Mode.TWO_PLAYERS;
 let view = View.SPLIT;
 let mapMode = false;
 let computerTimer = null;
+/** The keyboard cursor: the cell that is the board's tab stop and gets focus after a move. */
+let cursor = null;
+/** Whether the keyboard was used more recently than a pointer. */
+let usingKeyboard = false;
 
 const isComputerTurn = () => mode === Mode.COMPUTER && game.turn === COMPUTER_PLAYER && !game.isOver;
 
@@ -95,6 +102,59 @@ function render({ followPlay = true } = {}) {
   for (const button of depthButtons) button.setAttribute('aria-pressed', String(Number(button.dataset.depth) === game.depth));
   for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.view === view));
   viewPicker.hidden = game.depth !== ZOOM_DEPTH;
+  updateCursor(legal);
+}
+
+/**
+ * Where the keyboard cursor lands after a move: the centre of the board the
+ * shift rule points to, or of the whole board before the first move.
+ */
+function anchorCell() {
+  const { depth, lastMove } = game;
+  if (depth === 0) return 0;
+  if (lastMove === null) return joinIndex(Array(depth).fill(4));
+  return (lastMove % 9 ** (depth - 1)) * 9 + 4;
+}
+
+/**
+ * Keeps the cursor on a playable cell (on the board shown large, in map
+ * mode, if that has any): when it is not, it moves to the playable cell
+ * nearest the anchor. Once the game is over it rests on the last move.
+ */
+function updateCursor(legal) {
+  const all = [...legal];
+  const shown = mapMode ? all.filter((move) => focus.cellOf(move)) : [];
+  const candidates = shown.length ? shown : all;
+  if (!candidates.includes(cursor)) cursor = nearestCell(anchorCell(), candidates, game.depth) ?? game.lastMove;
+  placeTabStop();
+}
+
+/** The board played on holds the cursor as its tab stop; in map mode the map has none. */
+function placeTabStop() {
+  overview.setTabStop(mapMode ? null : cursor);
+  focus.setTabStop(mapMode ? cursor : null);
+}
+
+const cellHasFocus = () => document.activeElement?.classList.contains('cell') ?? false;
+
+/** Focuses the cursor's cell; when zoomed, the zoom pans to it instead of the browser scrolling. */
+function focusCursor() {
+  const cell = (mapMode ? focus : overview).cellOf(cursor);
+  cell?.focus({ preventScroll: zoom.enabled });
+}
+
+/** Arrow keys move the cursor over the playable cells (see stepCell), switching the board shown large if needed. */
+function moveCursor(event) {
+  const direction = ARROWS[event.key];
+  const move = moveOf(event);
+  if (!direction || move === null) return;
+  event.preventDefault();
+  const next = stepCell(move, direction, game.legalMoves(), game.depth);
+  if (next === null) return;
+  cursor = next;
+  if (mapMode && !focus.cellOf(next)) showInFocus(Math.floor(next / 81));
+  placeTabStop();
+  focusCursor();
 }
 
 function saveSettings() {
@@ -104,6 +164,8 @@ function saveSettings() {
 /** Call after every change of game or mode. */
 function update() {
   render();
+  // A keyboard player keeps playing from the keyboard: focus moves to where play goes on.
+  if (usingKeyboard && cellHasFocus()) focusCursor();
   storage.saveGame(game);
   saveSettings();
   scheduleComputer();
@@ -123,6 +185,7 @@ function startGame(newGame) {
   clearTimeout(computerTimer);
   const depthChanged = newGame.depth !== overview.depth;
   game = newGame;
+  cursor = null; // a new position: the cursor starts again at the anchor
   if (depthChanged) {
     if (game.depth !== ZOOM_DEPTH) exitFullscreen();
     overview.build(game.depth);
@@ -218,12 +281,11 @@ overviewRoot.addEventListener('click', (event) => {
   else tryMove(move);
 });
 overviewRoot.addEventListener('keydown', (event) => {
-  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-  const move = moveOf(event);
-  if (!step || move === null) return;
-  event.preventDefault();
-  overview.focusNeighbour(move, ...step);
+  if (!mapMode) moveCursor(event);
 });
+focusRoot.addEventListener('keydown', moveCursor);
+document.addEventListener('keydown', () => { usingKeyboard = true; }, true);
+document.addEventListener('pointerdown', () => { usingKeyboard = false; }, true);
 previewOnHover(overviewRoot, () => !mapMode);
 
 focusRoot.addEventListener('click', (event) => {

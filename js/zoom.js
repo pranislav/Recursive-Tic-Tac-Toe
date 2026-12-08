@@ -35,6 +35,7 @@ export class Zoom {
     this.dragging = false;
     this.dragged = false;
     this.frame = 0;
+    this.shown = { x: 0, y: 0 };
 
     viewport.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
     viewport.addEventListener('pointerdown', (event) => this.onPointerDown(event));
@@ -42,6 +43,17 @@ export class Zoom {
     for (const type of ['pointerup', 'pointercancel']) {
       viewport.addEventListener(type, (event) => this.onPointerUp(event));
     }
+    // A cell focused from the keyboard is panned into view. When the browser
+    // scrolls the clipping viewport to it instead (on Tab), that scroll is
+    // turned into the same pan, since the transform expects no scrolling.
+    viewport.addEventListener('focusin', (event) => this.reveal(event.target));
+    viewport.addEventListener('scroll', () => {
+      const { scrollLeft, scrollTop } = viewport;
+      if (!scrollLeft && !scrollTop) return;
+      viewport.scrollLeft = 0;
+      viewport.scrollTop = 0;
+      this.panBy(-scrollLeft, -scrollTop);
+    });
     // Swallow the click that ends a drag before it reaches a cell.
     viewport.addEventListener('click', (event) => {
       if (!this.dragged) return;
@@ -86,6 +98,24 @@ export class Zoom {
     this.apply();
   }
 
+  /** Pans so that `element`, inside the content, is fully visible with a margin. */
+  reveal(element, margin = 24) {
+    if (!this.enabled || this.scale === 1) return;
+    const view = this.viewport.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    // The layout may still lag behind a pan waiting for the next frame.
+    const lagX = this.x - this.shown.x;
+    const lagY = this.y - this.shown.y;
+    const shift = (start, end, low, high) => {
+      if (start < low + margin) return low + margin - start;
+      if (end > high - margin) return high - margin - end;
+      return 0;
+    };
+    const dx = shift(box.left + lagX, box.right + lagX, view.left, view.right);
+    const dy = shift(box.top + lagY, box.bottom + lagY, view.top, view.bottom);
+    if (dx || dy) this.panBy(dx, dy);
+  }
+
   /** Keeps the board covering the viewport, then lays it out on the next frame. */
   apply() {
     const size = this.viewport.clientWidth;
@@ -102,6 +132,7 @@ export class Zoom {
     this.content.style.width = zoomed ? size : '';
     this.content.style.height = zoomed ? size : '';
     this.content.style.transform = zoomed ? `translate(${this.x}px, ${this.y}px)` : '';
+    this.shown = { x: this.x, y: this.y };
     this.viewport.classList.toggle('is-zoomed', zoomed);
   }
 
